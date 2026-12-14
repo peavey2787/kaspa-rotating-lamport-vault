@@ -1,0 +1,69 @@
+    // v2: v1 (identical key, witness, 512-leaf tree) with less generated code:
+    // witness chunks are consumed with split(32) instead of computed offsets,
+    // and bits are extracted arithmetically instead of with a ternary chain.
+
+    function leafNode(byte[32] secret, byte[32] opposite, int bit) : (byte[32]) {
+        byte[32] selected = sha256(byte[](secret));
+        byte[] pair = bit == 0
+            ? byte[](selected) + byte[](opposite)
+            : byte[](opposite) + byte[](selected);
+        byte[32] node = sha256(pair);
+        return(node);
+    }
+
+    function hashLevel(byte[] level, int pairs) : (byte[]) {
+        byte[] rest = level;
+        byte[] parents = level.slice(0, 0);
+        for (i, 0, pairs, 8) {
+            (byte[] pair, byte[] tail) = rest.split(64);
+            parents = parents + byte[](sha256(pair));
+            rest = tail;
+        }
+        return(parents);
+    }
+
+    function merkleRoot16(byte[] nodes) : (byte[32]) {
+        (byte[] level8) = hashLevel(nodes, 8);
+        (byte[] level4) = hashLevel(level8, 4);
+        (byte[] level2) = hashLevel(level4, 2);
+        byte[32] subtreeRoot = sha256(level2);
+        return(subtreeRoot);
+    }
+
+    function lamportRoot(byte[32] message, byte[] signature, byte[] oppositeHashes) : (byte[32]) {
+        byte[] sigRest = signature;
+        byte[] oppRest = oppositeHashes;
+        byte[] msgRest = byte[](message);
+        byte[] chunkRoots = signature.slice(0, 0);
+        for (c, 0, 16, 16) {
+            (byte[] sigChunk, byte[] sigTail) = sigRest.split(512);
+            (byte[] oppChunk, byte[] oppTail) = oppRest.split(512);
+            (byte[] msgPair, byte[] msgTail) = msgRest.split(2);
+            sigRest = sigTail;
+            oppRest = oppTail;
+            msgRest = msgTail;
+            int v = unsigned(msgPair[0]) * 256 + unsigned(msgPair[1]);
+            byte[] nodes = signature.slice(0, 0);
+            for (b, 0, 16, 16) {
+                int bit = v / 32768;
+                v = (v % 32768) * 2;
+                (byte[] secret, byte[] sigNext) = sigChunk.split(32);
+                (byte[] opposite, byte[] oppNext) = oppChunk.split(32);
+                sigChunk = sigNext;
+                oppChunk = oppNext;
+                (byte[32] node) = leafNode(byte[32](secret), byte[32](opposite), bit);
+                nodes = nodes + byte[](node);
+            }
+            (byte[32] chunkRoot) = merkleRoot16(nodes);
+            chunkRoots = chunkRoots + byte[](chunkRoot);
+        }
+        (byte[32] fullRoot) = merkleRoot16(chunkRoots);
+        return(fullRoot);
+    }
+// ----
+byte[] signature, byte[] oppositeHashes
+// ----
+        require(signature.length == 8192);
+        require(oppositeHashes.length == 8192);
+        (byte[32] reconstructedRoot) = lamportRoot(message, signature, oppositeHashes);
+        require(reconstructedRoot == root);

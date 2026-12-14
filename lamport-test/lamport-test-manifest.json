@@ -1,0 +1,11 @@
+{
+  "scheme": "Lamport OTS with reconstructed Merkle tree",
+  "message": "32 zero bytes",
+  "signature_bytes": 8192,
+  "opposite_public_key_hashes_bytes": 8192,
+  "merkle_leaves": 512,
+  "merkle_levels": 9,
+  "expected_sha256_operations": 767,
+  "merkle_root": "d5dfaea7aa1ce382058b9d550a8350985438c0e16f915296f16131e795b051ef",
+  "warning": "Deterministic disposable test vectors only. Never use for funds."
+}

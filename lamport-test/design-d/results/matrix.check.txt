@@ -1,0 +1,131 @@
+A1_rotation: ACCEPT [pass] txid 21dc1763201358644f58f5a24006b74bfa09a9518365c927ca39b2f4cb4490cf -> ok
+A2_payment: ACCEPT [pass] txid 9bec4b710337ba10cd27503b90bcc0486156f36a62086dae92fca4fba730fcbd -> ok
+A3_sweep_one_late_deposit: ACCEPT [pass, pass] txid dee88d61e607f011ffb9a71852ad13cb73ed9963064ffc494e119a35fa242aa0 -> ok
+A4_sweep_three_deposits_one_generation: ACCEPT [pass, pass, pass, pass] txid 983e4478089169221c05eb9cb3e6818fc20611c120a8e86f4165573eff72a3e6 -> ok
+A5_sweep_generations_2_3_4_and_live_address_with_payment: ACCEPT [pass, pass, pass, pass, pass] txid c3c3809c9d93985f87b153d7907b5b2cdc7093fe24f833236aa0e013a019aac4 -> ok
+A6_sweep_without_live_input: REJECT [pass, fail] txid 7d070263571cf6468ed3e22f7e082c6c1c0b1043acb83961526c3af61a936f5e -> ok
+A6b_deposits_only_deposit_signs_with_its_old_key: REJECT [fail, fail] txid 1e7ee66b6f7b6fbb106a70994af4b7511bba1911982d402516c5166a301cab54 -> ok
+A7_attacker_lineage_running_D_template_at_input_0: REJECT [pass, fail] txid 5c96ba162c13c2c8b287a3562b5f967eb54d60c5986507de6e22927b9059ee66 -> ok
+A8_live_vault_at_index_1: REJECT [fail, fail] txid 12ad355a66f317dd2fc81896bece57e6e6e78e551fde55eb2597718d93862fa7 -> ok
+A9_deposit_spent_with_its_old_key: REJECT [fail] txid 0a2f58f1f12caef5df8885faf376e531664dd23b3d7272594d051f6893243b16 -> ok
+A9b_deposit_spent_with_garbage_witness: REJECT [fail] txid 0a2f58f1f12caef5df8885faf376e531664dd23b3d7272594d051f6893243b16 -> ok
+A10a_successor_other_root: REJECT [fail, pass] txid 943d27ce02c332f937fc523ab23234d6e663ed85cdf4684be5864ae76b29a6d9 -> ok
+A10b_successor_foreign_lineage: REJECT [fail, pass] txid 6bf70ab91ea6ed41348b0af6279f860d4ebb4a2df1a635be29f809a9282a635f -> ok
+A10c_successor_zero_lineage: REJECT [fail, pass] txid ee5ddce3ede0337e6c25306fb4a9f5896168d54c98fd32a61046232a575b3fd0 -> ok
+A10d_successor_tampered_template: REJECT [fail, pass] txid 1911fad06a271664c5e988a5538d55f3cfe79eff40d8a6b84fcc5d5e0c223e5d -> ok
+A10e_successor_plain_address: REJECT [fail, pass] txid e88c2701ffb138db22cae3c9801274bf8a90d7d208bc1de53c14a2ddaed43462 -> ok
+A11_two_outputs_carry_C: REJECT [fail, pass] txid 6489003ab1062a4e59c6e1f763ff8a4333f859e3a512841c640f45d974d91920 -> ok
+A12_no_output_carries_C: REJECT [fail, pass] txid 420132704cb12a46ffe03705b03378c54136e1ef2d0f311688affc41632df163 -> ok
+A13_C_continued_on_output_1: REJECT [fail, pass] txid 2d824b9e764a8ccb2afbd5e01d21e6b96bb4358420d0b0f816526d28f355c6a5 -> ok
+A14_merge_second_C_input: REJECT [fail, pass] txid dee88d61e607f011ffb9a71852ad13cb73ed9963064ffc494e119a35fa242aa0 -> ok
+A15_merge_foreign_lineage_via_sweep: REJECT [pass, fail] txid 561e915a230c322b2f6448e14c30533a5d38dc021f10f85cb089d6347e243b33 -> ok
+A15b_merge_foreign_lineage_via_spend_at_1: REJECT [pass, fail] txid 561e915a230c322b2f6448e14c30533a5d38dc021f10f85cb089d6347e243b33 -> ok
+A16_genesis_covenant_on_payment_output: REJECT [fail, pass] txid a968b279637f4a2c1928400e285ba41ae34a4387fea39dd87e5bf84d1ce9faa5 -> ok
+A17_forged_C_output_by_genesis: REJECT [covenant rules: input #0 and outputs with covenant id 2993b681faf6bb5e8fea9a297626569f86adaa65ab2b35007201f3b5483de49d do not correspond to the expected genesis hashing] txid 9d75a3246f689e32a48ec706aaf6d6d775d99015bb655b52978f6121527604d2 -> ok
+A18_C_output_authorized_by_non_C_input: REJECT [covenant rules: input #1 and outputs with covenant id 2993b681faf6bb5e8fea9a297626569f86adaa65ab2b35007201f3b5483de49d do not correspond to the expected genesis hashing, covenant rules: input #1 and outputs with covenant id 2993b681faf6bb5e8fea9a297626569f86adaa65ab2b35007201f3b5483de49d do not correspond to the expected genesis hashing] txid 31c47facb4ce4043621e4b581fe4dc24d8bc1a4421d05e0593bd0e0b59f39768 -> ok
+A19_payment_amount_altered: REJECT [fail, pass] txid d0e7569ce49e1452d3ccfbda9b70fea157983220394530af39d2d22924fb2354 -> ok
+A19b_payment_script_altered: REJECT [fail, pass] txid a0a66aea07a9c9d5795194c237682138c70885f1bd24dccb56919c7547196e24 -> ok
+A22a_swept_outpoint_altered: REJECT [fail, pass] txid 42f0c2e64ae9d00c9799c12ae2be37fc4fa3c2023a4148f6efa7f55f5346ab96 -> ok
+A22b_swept_amount_altered: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+A22c_swept_script_altered: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+A22d_swept_covenant_id_altered: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+A22e_swept_sequence_altered: REJECT [fail, pass] txid 9a6b0d979119e2ad67b1f8d06c6c2279e91fa32b5f1a3c3fd4d9a890f13daf95 -> ok
+A23a_swept_input_added: REJECT [fail, pass, pass, pass] txid 2fc47b28643fc79327733ad7156e541ff523347c50859e165d11c54e7bddb471 -> ok
+A23b_swept_input_removed: REJECT [fail, pass] txid dee88d61e607f011ffb9a71852ad13cb73ed9963064ffc494e119a35fa242aa0 -> ok
+A23c_swept_inputs_reordered: REJECT [fail, pass, pass] txid d9c63ef397d03667ae9cdb5cfd27a229015dd53a140d23bf7864b97a951b8505 -> ok
+A20_continuation_authorizing_input_0_to_1: REJECT [covenant rules: input #1 and outputs with covenant id 2993b681faf6bb5e8fea9a297626569f86adaa65ab2b35007201f3b5483de49d do not correspond to the expected genesis hashing, covenant rules: input #1 and outputs with covenant id 2993b681faf6bb5e8fea9a297626569f86adaa65ab2b35007201f3b5483de49d do not correspond to the expected genesis hashing] txid 31c47facb4ce4043621e4b581fe4dc24d8bc1a4421d05e0593bd0e0b59f39768 -> ok
+A20b_continuation_authorizing_input_out_of_range: REJECT [covenant rules: output #0 covenant authorizing input index 7 is out of bounds, covenant rules: output #0 covenant authorizing input index 7 is out of bounds] txid 78084dc58546a0a9fdda3a251273fe7158092c4c959689437d7f2f63c47549fc -> ok
+A21_genesis_with_two_inputs_valid: ACCEPT [pass, pass] txid 6eee3ff5c6e627c95de3129cd931742355f7b9f6f7d7b1e03ac3cd981152f840 -> ok
+A21b_genesis_authorizing_input_0_to_1: REJECT [covenant rules: input #1 and outputs with covenant id 6095af3c4374c98b38c1818927af44f57a7d778890d2220eb7432ceceeebc9f0 do not correspond to the expected genesis hashing, covenant rules: input #1 and outputs with covenant id 6095af3c4374c98b38c1818927af44f57a7d778890d2220eb7432ceceeebc9f0 do not correspond to the expected genesis hashing] txid f7b57b065f9221167b3b10628900159aa7b34038dd5ca633013fb99f9cac450d -> ok
+A24_previous_generation_witness_replayed: REJECT [fail] txid 6fe26dda3b71acf640f5b5533c915022a1229b40b5768ae45ce8c753a9f10f65 -> ok
+A24b_previous_generation_tx_valid_in_its_time: ACCEPT [pass] txid 287e8adc9c0eb82ad3e772b0a077d8726523f11aa3021e1dfba4eb78dcbed9b8 -> ok
+A25_live_signature_reused_in_other_sweep: REJECT [fail, pass, pass, pass] txid 983e4478089169221c05eb9cb3e6818fc20611c120a8e86f4165573eff72a3e6 -> ok
+A27a_conflicting_sweep_1_script_valid: ACCEPT [pass, pass] txid dee88d61e607f011ffb9a71852ad13cb73ed9963064ffc494e119a35fa242aa0 -> ok
+A27b_conflicting_sweep_2_script_valid: ACCEPT [pass, pass] txid 04996bbae60befc10bc83f25137df07f8af0991ba60e4edb3da8958a157599ea -> ok
+A29_fee_above_cap_across_inputs: REJECT [fail, pass, pass, pass, pass, pass, pass] txid cb8e5c6c5a30d6d2cf681219333eccefa94c408c31a825629dd472850d5912fb -> ok
+A29b_fee_at_cap_across_inputs: ACCEPT [pass, pass, pass, pass, pass, pass, pass] txid 0cf27ef7f9b440cbf68e078a8bc5c0b8d5d73d087a0edc6a74b6f9f30acb48d1 -> ok
+A29c_swept_value_burned_as_fee: REJECT [fail, pass] txid 6ed7550ab73fc280b46be5a02487681a8a096b5310631facf37e52e581aae60c -> ok
+A32_sweep_deposit_at_unbound_A1: REJECT [pass, fail] txid 810efb862adb41cd7a1c1f10424cefbb66aad7377a0d0ac113813bb01d5d407b -> ok
+A32b_sweep_deposit_at_unbound_A0: REJECT [pass, fail] txid 9d8d9ba8800de7d5ef271cb7a07593a1054c071dbc7bc7ad7df81a389302f6eb -> ok
+A33_sweep_at_index_0: REJECT [fail] txid 0b3d0593ec755c6c1d5258c806b5b9432573f943f6d94c65004d74f7c72a5b52 -> ok
+A34_deposit_carrying_foreign_covenant_swept: ACCEPT [pass, pass] txid dee88d61e607f011ffb9a71852ad13cb73ed9963064ffc494e119a35fa242aa0 -> ok
+A35a_zero_covenant_id_on_output_0: REJECT [covenant rules: input #0 and outputs with covenant id 0000000000000000000000000000000000000000000000000000000000000000 do not correspond to the expected genesis hashing, covenant rules: input #0 and outputs with covenant id 0000000000000000000000000000000000000000000000000000000000000000 do not correspond to the expected genesis hashing] txid 004397d0ef47293d7ca0e1d7b0d4d943d24ef817dde546e6d9052788af11ac5c -> ok
+A35b_live_utxo_with_zero_covenant_id: REJECT [fail, fail] txid 420132704cb12a46ffe03705b03378c54136e1ef2d0f311688affc41632df163 -> ok
+A36a_three_outputs: REJECT [fail, pass] txid 7374088e74e79dabb3987f7b53dbdf09479974ebccd9e78535f2918bfadaefc6 -> ok
+A36b_seventeen_inputs: REJECT [fail, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid 6bb46a679551cbd4c5ed242a688e6201337ea3fe4377ad6a1e72fb14a24edb41 -> ok
+A36c_sixteen_inputs_script_limit: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid c35d08e8b96a78b63e4d842601c58de73e019b7ce140462078d1bc22e798ec0d -> ok
+B1_bootstrap_genesis_S-A: ACCEPT [pass] txid 2543df3e23fb19e16ee0549829cb5a5d8a95c51db3ce59f419d361526af3c685 -> ok
+B2_bootstrap_bind_S-B: ACCEPT [pass] txid efc20cf43600a167e8e15ad5a6f5812a2e8ce3cf6f21a4b8cbec930dbcfb5d26 -> ok
+B3_first_live_rotation_S-C: ACCEPT [pass] txid 3914ed7fa5762b82ece9c760fc26262eade652f23a1c59b111c71a7fd8b0ae31 -> ok
+A30a_bind_with_foreign_lineage: REJECT [fail] txid c97df0dc04376adfbe61422b119f0147d47d971730237a6e697a08ea3ca6fd51 -> ok
+A30b_bind_with_zero_lineage: REJECT [fail] txid 4cdc46a8e2a93d4b7a33d2d6cb092eac29924ecf6c54fe592e8ee8e726e8f024 -> ok
+A30c_bound_generation_cannot_change_lineage: REJECT [fail] txid ecde2655025b49eac0350edb0e30d28f3b1527de5c94934fd985ec1264997764 -> ok
+A31a_genesis_without_covenant: REJECT [fail] txid 9c813f19b1ce5e3e01eb35ae52e618221f27e6e0e943e15de699debdf0f124f6 -> ok
+A31b_genesis_claiming_wrong_id: REJECT [covenant rules: input #0 and outputs with covenant id 2993b681faf6bb5e8fea9a297626569f86adaa65ab2b35007201f3b5483de49d do not correspond to the expected genesis hashing] txid 996062ff6ff3dc1bbb1b477ec2296331225b4e9fd022ae0d9621e1434af969fd -> ok
+A31c_genesis_adopting_foreign_continuation: REJECT [fail, pass] txid f8b8e4d5f37a016ad1d5a01168640a80076f65753d4a13d22837a6f559f80aa2 -> ok
+A31d_sweep_into_unbound_genesis: REJECT [pass, fail] txid 6773af047ae79cb9854b697d594595645b52e7888b04196df4f7940602317bf9 -> ok
+valid_tx_bound_signature: ACCEPT [pass, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+reject_altered_lamport_secret: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+reject_altered_opposite_hash: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+reject_signature_over_other_digest: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+reject_altered_merkle_root: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+reject_mutated_input_outpoint_txid: REJECT [fail, pass] txid 9d7e92996c6e3f00fad14ed96ee558d5a6f6a9b1f8344c846ecd7c28c8ddc6d6 -> ok
+control_resigned_input_outpoint_txid: ACCEPT [pass, pass] txid 9d7e92996c6e3f00fad14ed96ee558d5a6f6a9b1f8344c846ecd7c28c8ddc6d6 -> ok
+reject_mutated_input_outpoint_index: REJECT [fail, pass] txid 4e3f905ca5688f7c0c66f593e1faff0c7a977896c0d8682c1f15cf09efeed105 -> ok
+control_resigned_input_outpoint_index: ACCEPT [pass, pass] txid 4e3f905ca5688f7c0c66f593e1faff0c7a977896c0d8682c1f15cf09efeed105 -> ok
+reject_mutated_input_sequence: REJECT [fail, pass] txid 9a6b0d979119e2ad67b1f8d06c6c2279e91fa32b5f1a3c3fd4d9a890f13daf95 -> ok
+control_resigned_input_sequence: ACCEPT [pass, pass] txid 9a6b0d979119e2ad67b1f8d06c6c2279e91fa32b5f1a3c3fd4d9a890f13daf95 -> ok
+reject_mutated_input_amount: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+control_resigned_input_amount: ACCEPT [pass, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+reject_mutated_input_locking_script: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+control_resigned_input_locking_script: ACCEPT [pass, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+reject_mutated_input_covenant_id: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+control_resigned_input_covenant_id: ACCEPT [pass, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+reject_mutated_output_value: REJECT [fail, pass] txid 9bf77935dee08e4c8a4d3c6ed16c025819c994839ad01ab716f298721319c56f -> ok
+control_resigned_output_value: ACCEPT [pass, pass] txid 9bf77935dee08e4c8a4d3c6ed16c025819c994839ad01ab716f298721319c56f -> ok
+reject_mutated_output_locking_script: REJECT [fail, pass] txid a4e36725206b26536d383046b0e77755ba0d11b1fbc1f741fd74fcb151d4eded -> ok
+control_resigned_output_locking_script: ACCEPT [pass, pass] txid a4e36725206b26536d383046b0e77755ba0d11b1fbc1f741fd74fcb151d4eded -> ok
+reject_mutated_tx_version: REJECT [fail, pass] txid 5b44c842f4275c4fb00faf8b499d8dbc7377d912e6a0271207941f37dc19d563 -> ok
+control_resigned_tx_version: ACCEPT [pass, pass] txid 5b44c842f4275c4fb00faf8b499d8dbc7377d912e6a0271207941f37dc19d563 -> ok
+reject_mutated_locktime: REJECT [fail, pass] txid bec0c15ccd2c5707d6803b7698b628d9fa9f598393bba2fdaec75ab734f634a7 -> ok
+control_resigned_locktime: ACCEPT [pass, pass] txid bec0c15ccd2c5707d6803b7698b628d9fa9f598393bba2fdaec75ab734f634a7 -> ok
+reject_mutated_input_count: REJECT [fail, pass, pass] txid e3eaf740b039da0511fb5f14aa81ae720ed050b6c97738c71032857ab76b7c1b -> ok
+control_resigned_input_count: ACCEPT [pass, pass, pass] txid e3eaf740b039da0511fb5f14aa81ae720ed050b6c97738c71032857ab76b7c1b -> ok
+reject_mutated_output_count: REJECT [fail, pass] txid dee88d61e607f011ffb9a71852ad13cb73ed9963064ffc494e119a35fa242aa0 -> ok
+control_resigned_output_count: ACCEPT [pass, pass] txid dee88d61e607f011ffb9a71852ad13cb73ed9963064ffc494e119a35fa242aa0 -> ok
+reject_mutated_active_input_index: REJECT [fail, fail] txid b02c4a68b35ac3174dd2ab0b941ab280965cba1780fb3951b8f3d1a05d3059dd -> ok
+control_resigned_active_input_index: REJECT [fail, fail] txid b02c4a68b35ac3174dd2ab0b941ab280965cba1780fb3951b8f3d1a05d3059dd -> ok
+valid_successor_next_root: ACCEPT [pass, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+valid_successor_only_no_payment: ACCEPT [pass, pass] txid dee88d61e607f011ffb9a71852ad13cb73ed9963064ffc494e119a35fa242aa0 -> ok
+reject_ordinary_output_replaces_successor: REJECT [fail, pass] txid 216506eafaff86bfd097616bf8cfc7f1aaf8e6a5ec1d8f5b78f446ab80045447 -> ok
+reject_successor_root_differs_from_argument: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
+reject_successor_with_other_root: REJECT [fail, pass] txid f638cf81efffdc116d277786467e1e5cedc18123c7f1aec13f0867bd52d73c0c -> ok
+reject_successor_reusing_current_root: REJECT [fail, pass] txid 526b4047510a8b49f062fa31b14899382ee4f2b0ff615b9550af018297bcde05 -> ok
+reject_successor_wrong_locking_script: REJECT [fail, pass] txid f8ffc396cf109f83887954e9928c5d9acf21eaa8ca53fbdb00c81059132dfcda -> ok
+reject_successor_moved_to_output_1: REJECT [fail, pass] txid 7c5933a2d9a16a0b5b16a8f7f123ecc8268ca2223d57aa28562e6a2f7177cb2b -> ok
+reject_balance_leaked_to_fee: REJECT [fail, pass] txid b019870607b30dec04d76f8a4e9cf5903e385b8700a3c28e0039bcc028c17a75 -> ok
+accept_fee_at_max_fee: ACCEPT [pass, pass] txid 19e439c0faf9fdb72d3fd7ad27dee560520c23bd54a251a7d4a64ab4538645b2 -> ok
+reject_balance_split_to_extra_output: REJECT [fail, pass] txid 52f664478b6288c47caaf05bebae1aec34d2542b0b2f06dbc36b267341463763 -> ok
+reject_successor_without_covenant: REJECT [fail, pass] txid 9f7a58780e3f9ee685e8f1364b12b7066d64726c772842ab67d39d3c54a02352 -> ok
+reject_covenant_on_payment_output: REJECT [fail, pass] txid ee82ad7241506ad6b6f259a3e8b0f03611d4372d25d5c39220d56138c2fcc539 -> ok
+M_bootstrap_genesis_S-A: ACCEPT [pass] txid 2543df3e23fb19e16ee0549829cb5a5d8a95c51db3ce59f419d361526af3c685 -> ok
+M_bootstrap_bind_S-B: ACCEPT [pass] txid efc20cf43600a167e8e15ad5a6f5812a2e8ce3cf6f21a4b8cbec930dbcfb5d26 -> ok
+M_rotation: ACCEPT [pass] txid 21dc1763201358644f58f5a24006b74bfa09a9518365c927ca39b2f4cb4490cf -> ok
+M_payment: ACCEPT [pass] txid 9bec4b710337ba10cd27503b90bcc0486156f36a62086dae92fca4fba730fcbd -> ok
+M_sweep_01_deposits: ACCEPT [pass, pass] txid e6110877232cc9434178ba36e4eeb4881270a3536abd312b13ad6b80ad0e4e6b -> ok
+M_sweep_02_deposits: ACCEPT [pass, pass, pass] txid 4f057558c18b8273636b93f7f53dec52ee2863ed4276efbc80ba64090c2c50fc -> ok
+M_sweep_03_deposits: ACCEPT [pass, pass, pass, pass] txid a00de2f929eb506a93bfa20374e55b7a80dbf8a6054d1d3d11e72e9e2e48af7e -> ok
+M_sweep_04_deposits: ACCEPT [pass, pass, pass, pass, pass] txid 4abf80a7e653a15b6a03468a5ed68bcd9a2e89e39ed3c87e7716e4aa26798cd0 -> ok
+M_sweep_05_deposits: ACCEPT [pass, pass, pass, pass, pass, pass] txid 0a326b229a9df29796ab44762ec6998ad73b3df254fb04f9811380281a099fbc -> ok
+M_sweep_06_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass] txid 0cf27ef7f9b440cbf68e078a8bc5c0b8d5d73d087a0edc6a74b6f9f30acb48d1 -> ok
+M_sweep_07_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass] txid d2e2f5b4c78d7ed9d24594c51aab1a84f045c837cf49093fe9e8b450b13eb017 -> ok
+M_sweep_08_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass] txid 660dea19a667ac76bf1dfbd57c10ad4abfe5949a47dc7207e9d049720fe9f084 -> ok
+M_sweep_09_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid e2468a8a217cddb71a3bd2b47b3ac50f43ae84e2bd81c41deb7156e220e4102e -> ok
+M_sweep_10_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid f9414e628461fbc36390f221931cf8e96eb06f8e54584bf21ba2a284d171770a -> ok
+M_sweep_11_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid 21b794d7ba395a56a9b9f1b61d5ba6d6ca975efdd7bc51bf040aece3c86795a7 -> ok
+M_sweep_12_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid f2fdf3b47a0f0e1dab5a019b23b43e839cd74214546e55703400b47b6998a419 -> ok
+M_sweep_13_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid f136f70851b969a9e6bca9bf551a85e5154c90fd4fa3a797ac015d4383799068 -> ok
+M_sweep_14_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid 3539d7c17e8865f1baf6627ae6f41cd417c464764e319d05a0b89c0f9c26697a -> ok
+M_sweep_15_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid c35d08e8b96a78b63e4d842601c58de73e019b7ce140462078d1bc22e798ec0d -> ok
+
+129 transactions: 129 as expected, 0 mismatched

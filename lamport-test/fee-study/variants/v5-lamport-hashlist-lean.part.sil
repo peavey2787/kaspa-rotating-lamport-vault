@@ -1,0 +1,47 @@
+    // v5: v4 with one shared offset per bit and bytewise bit extraction.
+    // v4: same Lamport key and witness as the baseline, but the public key
+    // commitment is a two-level hash list instead of a 512-leaf Merkle tree:
+    //   chunkRoot_c = SHA256(h0_i || h1_i for the 16 bits i of chunk c)  (1024 B)
+    //   root        = SHA256(chunkRoot_0 || ... || chunkRoot_15)        (512 B)
+    // Binding rests on SHA-256 collision resistance, as the Merkle tree does.
+
+    function orderedPair(byte[32] secret, byte[32] opposite, int bit) : (byte[]) {
+        byte[32] selected = sha256(byte[](secret));
+        byte[] pair = bit == 0
+            ? byte[](selected) + byte[](opposite)
+            : byte[](opposite) + byte[](selected);
+        return(pair);
+    }
+
+    function lamportRoot(byte[32] message, byte[] signature, byte[] oppositeHashes) : (byte[32]) {
+        byte[] chunkRoots = signature.slice(0, 0);
+        for (c, 0, 16, 16) {
+            byte[] sigChunk = signature.slice(c * 512, c * 512 + 512);
+            byte[] oppChunk = oppositeHashes.slice(c * 512, c * 512 + 512);
+            byte[] leaves = signature.slice(0, 0);
+            for (k, 0, 2, 2) {
+                int v = unsigned(message[c * 2 + k]);
+                for (b, 0, 8, 8) {
+                    int bit = v / 128;
+                    v = (v % 128) * 2;
+                    int start = (k * 8 + b) * 32;
+                    int end = start + 32;
+                    (byte[] pair) = orderedPair(
+                        byte[32](sigChunk.slice(start, end)),
+                        byte[32](oppChunk.slice(start, end)),
+                        bit);
+                    leaves = leaves + pair;
+                }
+            }
+            chunkRoots = chunkRoots + byte[](sha256(leaves));
+        }
+        byte[32] fullRoot = sha256(chunkRoots);
+        return(fullRoot);
+    }
+// ----
+byte[] signature, byte[] oppositeHashes
+// ----
+        require(signature.length == 8192);
+        require(oppositeHashes.length == 8192);
+        (byte[32] reconstructedRoot) = lamportRoot(message, signature, oppositeHashes);
+        require(reconstructedRoot == root);

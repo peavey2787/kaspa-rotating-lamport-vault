@@ -1,0 +1,175 @@
+pragma silverscript ^0.1.0;
+
+// Transaction-bound Lamport verifier (digest format v1, see TX-DIGEST-FORMAT.md).
+//
+// The signed message is NOT supplied by the spender: the contract builds it
+// from transaction introspection and verifies the Lamport signature over
+// SHA256(preimage) against the committed 512-leaf public-key Merkle root.
+// Leaves are ordered (bit 0 branch 0, bit 0 branch 1, ...), bits MSB-first.
+//
+// Witness:
+//   signature: 256 selected Lamport secrets (8192 bytes)
+//   oppositeHashes: 256 opposite-branch public-key hashes (8192 bytes)
+//   nextRoot: Lamport Merkle root committed by the successor vault
+//
+// Successor rules (see SUCCESSOR-RULES.md): output 0 is this same contract
+// re-instantiated with root = nextRoot != root; at most one extra payment
+// output; no covenant-bearing outputs; successor + payment + MAX_FEE must cover
+// the vault input's value. nextRoot is bound by the signature because output
+// 0's script public key is part of the signed digest.
+
+contract LamportMessageMerkle(byte[32] publicKeyRoot) {
+    int constant MAX_INPUTS = 16;
+    int constant MAX_OUTPUTS = 16;
+    int constant MAX_VAULT_OUTPUTS = 2;
+    int constant MAX_FEE = 50000000;
+
+    byte[32] root = publicKeyRoot;
+
+    function requireNoCovenant(int o) {
+        require(OpOutputCovenantId(o) == byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+    }
+
+    function requireSuccessor(byte[32] nextRoot) {
+        int outputCount = tx.outputs.length;
+        require(outputCount >= 1 && outputCount <= MAX_VAULT_OUTPUTS);
+        require(nextRoot != root);
+
+        validateOutputState(0, State { root: nextRoot });
+        requireNoCovenant(0);
+
+        int released = tx.outputs[0].value;
+        if (outputCount == 2) {
+            requireNoCovenant(1);
+            released = released + tx.outputs[1].value;
+        }
+        require(released + MAX_FEE >= tx.inputs[this.activeInputIndex].value);
+    }
+
+    function lengthPrefixed(byte[] data) : (byte[]) {
+        byte[] encoded = (data.length as byte[8]) + data;
+        return(encoded);
+    }
+
+    function inputCommitment(int i) : (byte[]) {
+        int prevIndex = OpOutpointIndex(i);
+        int amount = tx.inputs[i].value;
+        (byte[] spk) = lengthPrefixed(tx.inputs[i].scriptPubKey);
+        require(amount >= 0);
+        byte[] encoded = byte[](OpOutpointTxId(i))
+            + (prevIndex as byte[8])
+            + byte[](OpTxInputSeq(i))
+            + (amount as byte[8])
+            + spk
+            + byte[](OpInputCovenantId(i));
+        return(encoded);
+    }
+
+    function outputCommitment(int o) : (byte[]) {
+        int value = tx.outputs[o].value;
+        (byte[] spk) = lengthPrefixed(tx.outputs[o].scriptPubKey);
+        require(value >= 0);
+        byte[] encoded = (value as byte[8])
+            + spk
+            + byte[](OpOutputCovenantId(o));
+        return(encoded);
+    }
+
+    function txDigest() : (byte[32]) {
+        int inputCount = tx.inputs.length;
+        int outputCount = tx.outputs.length;
+        require(inputCount > 0 && inputCount <= MAX_INPUTS);
+        require(outputCount > 0 && outputCount <= MAX_OUTPUTS);
+
+        int lockTime = OpTxLockTime();
+        int gas = OpTxGas();
+        int payloadLength = OpTxPayloadLen();
+        require(lockTime >= 0);
+        require(gas >= 0);
+
+        byte[] preimage = byte[]("KaspaLamportVault/tx-digest/v1")
+            + (tx.version as byte[8])
+            + (lockTime as byte[8])
+            + byte[](OpTxSubnetId())
+            + (gas as byte[8])
+            + (payloadLength as byte[8])
+            + OpTxPayloadSubstr(0, payloadLength)
+            + (this.activeInputIndex as byte[8])
+            + (inputCount as byte[8]);
+
+        for (i, 0, inputCount, MAX_INPUTS) {
+            (byte[] inputBytes) = inputCommitment(i);
+            preimage = preimage + inputBytes;
+        }
+
+        preimage = preimage + (outputCount as byte[8]);
+        for (o, 0, outputCount, MAX_OUTPUTS) {
+            (byte[] outputBytes) = outputCommitment(o);
+            preimage = preimage + outputBytes;
+        }
+
+        byte[32] digest = sha256(preimage);
+        return(digest);
+    }
+
+    // v3: v1 (identical key, witness, 512-leaf tree) with the bit taken from
+    // a 16-bit running value by division instead of a comparison ternary.
+
+    function leafNode(byte[32] secret, byte[32] opposite, int bit) : (byte[32]) {
+        byte[32] selected = sha256(byte[](secret));
+        byte[] pair = bit == 0
+            ? byte[](selected) + byte[](opposite)
+            : byte[](opposite) + byte[](selected);
+        byte[32] node = sha256(pair);
+        return(node);
+    }
+
+    function merkleRoot16(byte[] nodes) : (byte[32]) {
+        byte[] level8 = nodes.slice(0, 0);
+        for (i, 0, 8, 8) {
+            level8 = level8 + byte[](sha256(nodes.slice(i * 64, i * 64 + 64)));
+        }
+        byte[] level4 = nodes.slice(0, 0);
+        for (i, 0, 4, 4) {
+            level4 = level4 + byte[](sha256(level8.slice(i * 64, i * 64 + 64)));
+        }
+        byte[] level2 = nodes.slice(0, 0);
+        for (i, 0, 2, 2) {
+            level2 = level2 + byte[](sha256(level4.slice(i * 64, i * 64 + 64)));
+        }
+        byte[32] subtreeRoot = sha256(level2);
+        return(subtreeRoot);
+    }
+
+    function lamportRoot(byte[32] message, byte[] signature, byte[] oppositeHashes) : (byte[32]) {
+        byte[] chunkRoots = signature.slice(0, 0);
+        for (c, 0, 16, 16) {
+            byte[] sigChunk = signature.slice(c * 512, c * 512 + 512);
+            byte[] oppChunk = oppositeHashes.slice(c * 512, c * 512 + 512);
+            byte[] nodes = signature.slice(0, 0);
+            int v = unsigned(message[c * 2]) * 256 + unsigned(message[c * 2 + 1]);
+            for (b, 0, 16, 16) {
+                int bit = v / 32768;
+                v = (v % 32768) * 2;
+                (byte[32] node) = leafNode(
+                    byte[32](sigChunk.slice(b * 32, b * 32 + 32)),
+                    byte[32](oppChunk.slice(b * 32, b * 32 + 32)),
+                    bit);
+                nodes = nodes + byte[](node);
+            }
+            (byte[32] chunkRoot) = merkleRoot16(nodes);
+            chunkRoots = chunkRoots + byte[](chunkRoot);
+        }
+        (byte[32] fullRoot) = merkleRoot16(chunkRoots);
+        return(fullRoot);
+    }
+
+    entry spend(byte[] signature, byte[] oppositeHashes, byte[32] nextRoot) {
+        requireSuccessor(nextRoot);
+        (byte[32] message) = txDigest();
+        require(signature.length == 8192);
+        require(oppositeHashes.length == 8192);
+        (byte[32] reconstructedRoot) = lamportRoot(message, signature, oppositeHashes);
+        require(reconstructedRoot == root);
+    }
+}

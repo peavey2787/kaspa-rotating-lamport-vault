@@ -1,0 +1,43 @@
+    // w1 (NEEDS CRYPTO REVIEW, not adoptable as-is): Winternitz one-time
+    // signature, w = 16, n = 32 bytes, 67 chains (64 message nibbles plus a
+    // 3-nibble checksum), WOTS+-style tweaked chain hash:
+    //   F(chain, step, x) = SHA256(publicSeed || (chain * 16 + step) as 2-byte LE || x)
+    // Key root = SHA256(publicSeed || pk_0 || ... || pk_66), so the seed is
+    // bound by the root. Witness: 2144-byte signature plus the 32-byte seed.
+
+    function chainEnd(byte[32] publicSeed, byte[32] value, int chain, int digit) : (byte[32]) {
+        byte[32] x = value;
+        for (s, digit, 15, 15) {
+            x = sha256(byte[](publicSeed) + byte[]((chain * 16 + s) as byte[2]) + byte[](x));
+        }
+        return(x);
+    }
+
+    function winternitzRoot(byte[32] message, byte[] signature, byte[32] publicSeed) : (byte[32]) {
+        byte[] ends = byte[](publicSeed);
+        int checksum = 0;
+        for (k, 0, 32, 32) {
+            int v = unsigned(message[k]);
+            int high = v / 16;
+            int low = v % 16;
+            checksum = checksum + 30 - high - low;
+            (byte[32] endHigh) = chainEnd(publicSeed, byte[32](signature.slice(k * 64, k * 64 + 32)), k * 2, high);
+            (byte[32] endLow) = chainEnd(publicSeed, byte[32](signature.slice(k * 64 + 32, k * 64 + 64)), k * 2 + 1, low);
+            ends = ends + byte[](endHigh) + byte[](endLow);
+        }
+        for (j, 0, 3, 3) {
+            int divisor = j == 0 ? 256 : (j == 1 ? 16 : 1);
+            int digit = (checksum / divisor) % 16;
+            int at = (64 + j) * 32;
+            (byte[32] endCheck) = chainEnd(publicSeed, byte[32](signature.slice(at, at + 32)), 64 + j, digit);
+            ends = ends + byte[](endCheck);
+        }
+        byte[32] publicRoot = sha256(ends);
+        return(publicRoot);
+    }
+// ----
+byte[] signature, byte[32] publicSeed
+// ----
+        require(signature.length == 2144);
+        (byte[32] reconstructedRoot) = winternitzRoot(message, signature, publicSeed);
+        require(reconstructedRoot == root);

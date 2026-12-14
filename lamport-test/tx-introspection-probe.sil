@@ -1,0 +1,52 @@
+pragma silverscript ^0.1.0;
+
+contract TxIntrospectionProbe() {
+    int constant MAX_INPUTS = 16;
+    int constant MAX_OUTPUTS = 16;
+    entry spend() {
+        require(tx.inputs.length > 0);
+        require(tx.outputs.length > 0);
+
+        byte[] commitment = byte[]("LamportTxProbe");
+
+        for (i, 0, tx.inputs.length, MAX_INPUTS) {
+            byte[32] outpointTxid =
+                byte[32](OpOutpointTxId(i));
+
+            byte[4] outpointIndex =
+                OpOutpointIndex(i) as byte[4];
+
+            byte[8] sequence = OpTxInputSeq(i);
+
+            int inputValue = tx.inputs[i].value;
+            int inputScriptLength = tx.inputs[i].scriptPubKey.length;
+byte[] inputScript = OpTxInputSpkSubstr(i, 0, inputScriptLength);
+
+            commitment = commitment
+                + byte[](outpointTxid)
+                + byte[](outpointIndex)
+                + byte[](sequence)
+                + (inputValue as byte[8])
+                + (inputScriptLength as byte[4])
+                + inputScript;
+        }
+
+        for (i, 0, tx.outputs.length, MAX_OUTPUTS) {
+            int outputValue = tx.outputs[i].value;
+            int outputScriptLength = tx.outputs[i].scriptPubKey.length;
+byte[] outputScript = OpTxOutputSpkSubstr(i, 0, outputScriptLength);
+
+            commitment = commitment
+                + (outputValue as byte[8])
+                + (outputScriptLength as byte[4])
+                + outputScript;
+        }
+
+        byte[32] digest = sha256(commitment);
+
+    }
+}
+
+
+
+

@@ -1,0 +1,43 @@
+    // w2 (NEEDS CRYPTO REVIEW, not adoptable as-is): w1 with w = 4: 133
+    // chains of length 3 (128 message digits plus a 5-digit checksum), same
+    // WOTS+-style tweak F(chain, step, x) = SHA256(publicSeed || (chain * 4 + step) as 2-byte LE || x).
+    // Key root = SHA256(publicSeed || pk_0 || ... || pk_132).
+
+    function chainEnd(byte[32] publicSeed, byte[32] value, int chain, int digit) : (byte[32]) {
+        byte[32] x = value;
+        for (s, digit, 3, 3) {
+            x = sha256(byte[](publicSeed) + byte[]((chain * 4 + s) as byte[2]) + byte[](x));
+        }
+        return(x);
+    }
+
+    function winternitzRoot(byte[32] message, byte[] signature, byte[32] publicSeed) : (byte[32]) {
+        byte[] ends = byte[](publicSeed);
+        int checksum = 0;
+        for (k, 0, 32, 32) {
+            int v = unsigned(message[k]);
+            for (d, 0, 4, 4) {
+                int digit = v / 64;
+                v = (v % 64) * 4;
+                checksum = checksum + 3 - digit;
+                int at = (k * 4 + d) * 32;
+                (byte[32] end) = chainEnd(publicSeed, byte[32](signature.slice(at, at + 32)), k * 4 + d, digit);
+                ends = ends + byte[](end);
+            }
+        }
+        for (j, 0, 5, 5) {
+            int digit = checksum / 256;
+            checksum = (checksum % 256) * 4;
+            int at = (128 + j) * 32;
+            (byte[32] endCheck) = chainEnd(publicSeed, byte[32](signature.slice(at, at + 32)), 128 + j, digit);
+            ends = ends + byte[](endCheck);
+        }
+        byte[32] publicRoot = sha256(ends);
+        return(publicRoot);
+    }
+// ----
+byte[] signature, byte[32] publicSeed
+// ----
+        require(signature.length == 4256);
+        (byte[32] reconstructedRoot) = winternitzRoot(message, signature, publicSeed);
+        require(reconstructedRoot == root);

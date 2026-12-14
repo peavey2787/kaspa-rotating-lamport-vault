@@ -1,0 +1,17 @@
+{
+  "scheme": "Lamport OTS, reconstructed 512-leaf Merkle tree, transaction-bound digest v1",
+  "digest_format": "TX-DIGEST-FORMAT.md",
+  "successor_rules": "SUCCESSOR-RULES.md",
+  "base_tx_digest": "09472cf70adcdf70f911e4cceb2a66e72c9b204ed99beca59db31b8b6fd6815c",
+  "vault_script_public_key": "0000aa20bb9c6c5bd63d1e173c19e6c16e9cf55b9a91499b7a532f8c5f9527d0d18fb47887",
+  "merkle_root": "d824185379d01ebbcafb63db72d4ec4fcd6dbe49d2828a3ddddd08d16eef89ad",
+  "next_merkle_root": "b5b3565a7aabf883b6e1803fc494a4dc7295a45d2b1f845eb9c7af130cf4f560",
+  "test_count": 45,
+  "mutations_not_executable_in_debugger": {
+    "subnetwork_id": "debugger builds every tx with the native subnetwork id",
+    "gas": "debugger builds every tx with gas 0",
+    "payload": "debugger builds every tx with an empty payload",
+    "output_script_version": "debugger builds every script public key with version 0"
+  },
+  "warning": "Deterministic disposable test vectors only. Never use for funds."
+}

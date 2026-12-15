@@ -3,9 +3,9 @@
     python -I -B timing_test.py [account]      # default 401; each run needs an unused account
 
 A fresh lineage (account 401 of the normal wallet; every key signs once,
-through the signing log) is instantiated and rotated ROTATIONS times. Each
+through the pending journal) is instantiated and rotated ROTATIONS times. Each
 phase is timed on this machine: construction (shape, fee probe, final tx),
-Lamport signing (signing-log fsync, sign, verify), local validation
+Lamport signing (journal fsync, sign, verify), local validation
 (the engine dry run), broadcast (connect + submit RPC until the node's
 mempool answer) and confirmation (until the output appears in the node's
 UTXO index, i.e. is accepted in a block; polled every POLL seconds).
@@ -121,7 +121,7 @@ def rotate(run, live):
 
 def main():
     run = Run()
-    if run.w.log.record(ACCT, 0):
+    if run.w.journal.record(ACCT, 0):
         raise SystemExit(f"account {ACCT} already used; choose a fresh account for a new timing run")
     live = instantiate(run)
     for _ in range(ROTATIONS):

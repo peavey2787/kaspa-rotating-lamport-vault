@@ -2,14 +2,14 @@
 
     python -I -B race_test.py              # resumable (state/disposable-race-chain.json)
 
-A DISPOSABLE lineage (account 301) with its OWN random seed, signing log and
+A DISPOSABLE lineage (account 301) with its OWN random seed, journal and
 chain state (state/disposable-race-*) signs two different spends of the same
-live vault UTXO: one through the normal signing log, the second through
-`compromise_sign`, the only path that bypasses the log. That path refuses any
+live vault UTXO: one through the normal pending journal, the second through
+`compromise_sign`, the only path that bypasses the journal. That path refuses any
 wallet other than the disposable one and any account other than 301, and it
 writes a durable COMPROMISED record (no secrets) before signing. After the
-race the lineage's remaining generations are retired in its signing log; the
-key is never used again. The normal wallet (state/seed.hex, signing-log.jsonl)
+race the lineage's generations are settled (retired) in its journal; the
+key is never used again. The normal wallet (state/seed.hex, journal.jsonl)
 is not touched.
 """
 import json
@@ -41,7 +41,7 @@ def compromise_sign(w, account, g, tx, next_root, compromised=COMPROMISED):
     if w.prefix != DISPOSABLE or account != ACCT:
         raise NotDisposableError(f"refusing to compromise account {account} of wallet '{w.prefix}'")
     digest = m.digest(tx, w.t, 0)
-    first = w.log.record(account, g)
+    first = w.journal.record(account, g)
     with open(compromised, "a", encoding="utf-8") as f:
         f.write(json.dumps({"account": account, "generation": g, "first_digest": first and first["digest"],
                             "second_digest": digest.hex(), "status": "PERMANENTLY COMPROMISED"}) + "\n")
@@ -129,8 +129,8 @@ def settle(run, live, pre, results):
 
 
 def retire(run, live):
-    for g in range(live["g"] + 1, RETIRE_THROUGH + 1):
-        run.w.log.retire(ACCT, g, "disposable race lineage: generation key compromised; never use")
+    run.w.journal.settle_through(ACCT, RETIRE_THROUGH, None,
+                                 "disposable race lineage: generation key compromised; never use")
     run.w.done("race/COMPROMISED", {"account": ACCT, "generation": live["g"], "lineage": live["C"],
                                     "status": "PERMANENTLY COMPROMISED; lineage retired"})
 

@@ -51,11 +51,11 @@ State: `root`, `lineage` (zero = unbound). `spend(signature, oppositeHashes, nex
 
 | Check | Tool | Result |
 |---|---|---|
-| Covenant rules + every input's script, 129 matrix transactions | `dvault check` (official CovenantsContext::from_tx + TxScriptEngine, committed budgets) | 129/129 as expected |
+| Covenant rules + every input's script, 135 matrix transactions | `dvault check` (official CovenantsContext::from_tx + TxScriptEngine, committed budgets) | 135/135 as expected |
 | Same for 256 bit transactions | `dvault check` | 256/256 |
-| Every D input of every transaction whose covenant rules pass | official debugger, `--run-all` | 377/377 |
+| Every D input of every transaction whose covenant rules pass | official debugger, `--run-all` | 383/383 |
 | Bit coverage: 256 flipped-digest signatures (input 0) + the swept deposit | debugger | 512/512 (256 rejected at `reconstructedRoot == root`) |
-| Rule attribution: each negative input re-run expecting success | debugger failure report | 77/77 rejected at the expected source line (`results/reasons.txt`) |
+| Rule attribution: each negative input re-run expecting success | debugger failure report | 80/80 rejected at the expected source line (`results/reasons.txt`) |
 | Checker sanity: a wrong expectation | `dvault check` | reported as a mismatch, exit 1 |
 
 Debugger vs consensus:
@@ -93,7 +93,7 @@ Input verdicts are listed in input order. "cov:" marks a rejection by the consen
 | A23a–c swept input added, removed or reordered | reject | Lamport |
 | A24 previous generation's witness replayed; A24b that rotation in its own time | reject; accept | `nextRoot != root` |
 | A25 live signature reused in another sweep | reject | Lamport |
-| A26 wallet signs a second digest | NOT EXECUTED | no D wallet (v5 wallet covers it) |
+| A26 wallet signs a second digest | refused | `dwallet/test_dwallet.py` (journal, determinism, reorganization, recovery) |
 | A27a, A27b two conflicting sweeps of one live UTXO | each script-valid | one-time use is wallet-enforced; the double-spend needs a node |
 | A28 double-spend of a swept deposit | NOT EXECUTED | UTXO set, needs a node |
 | A29 fee cap + 1 across 7 inputs; A29b exactly at the cap | reject; accept | fee cap |
@@ -111,6 +111,11 @@ Input verdicts are listed in input order. "cov:" marks a rejection by the consen
 | A36a 3 outputs; A36b 17 inputs | reject | output count; MAX_INPUTS |
 | A36c 16 inputs | script-valid | over the mass limit, see below |
 | B1, B2, B3 bootstrap S-A → S-B → first S-C | accept | — |
+| L1 old bound key spends a foreign-covenant deposit at its own address | reject | `cov == lineage` |
+| L2 old bound key restarts a genesis from its own address | reject | `lineage == none` |
+| L3, L4 late plain deposit at A0 / A1 spent by the already-used key 0 / 1 | **accept** (wallet must refuse) | S-A: unbound addresses stay spendable by their key |
+| L5 foreign-covenant deposit at A1 bound by the already-used key 1 | **accept** (wallet must refuse) | S-B binds whatever covenant input 0 carries |
+| L6 late deposit at A0 without key 0 | reject | Lamport |
 
 The v5 suites, re-run against D:
 

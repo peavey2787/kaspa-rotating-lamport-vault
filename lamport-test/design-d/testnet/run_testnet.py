@@ -6,7 +6,7 @@ Every node verdict is appended to results/testnet-log.jsonl. Adversarial
 transactions are built from a genuinely signed transaction and mutated AFTER
 signing (an attacker's position), or are signed by a sacrificial lineage whose
 one-time key is spent on exactly that one invalid digest (an owner's
-position). No key ever signs two digests: the signing log enforces it.
+position). No key ever signs two digests: the pending journal enforces it.
 """
 import json
 import sys
@@ -14,7 +14,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from tn_wallet import KAS, MAX_FEE, NONE, STATE, KeyReuseError, Wallet, dnet, log_event, m, sha256_file
+from tn_wallet import KAS, MAX_FEE, NONE, STATE, KeyReuseError, Wallet, builder, dnet, log_event, m, sha256_file
 
 MAIN = 1
 SECOND = 2
@@ -74,11 +74,7 @@ class Run:
 
     # ------------------------------------------------------------- bootstrap
     def genesis_tx(self, acct, a0, fee, covenant=True):
-        inp = m.d_input((a0["txid"], 0), a0["value"], self.w.root(acct, 0), NONE, "spend")
-        out = m.output(a0["value"] - fee, self.w.script(acct, 1, NONE))
-        if covenant:
-            out = m.output(out["value"], out["script_hex"], m.covenant_id(a0["txid"], 0, [(0, out)]), 0)
-        return m.transaction([inp], [out])
+        return builder.genesis_tx(self.w.keys, acct, dict(a0, index=0), fee, covenant)
 
     def bootstrap(self, acct, value, label):
         key = f"{label}/bootstrap"
@@ -145,13 +141,7 @@ class Run:
         return made
 
     def spend_tx(self, acct, live, deps, fee, payment=0):
-        inputs = [self.live_input(acct, live)]
-        inputs += [m.d_input((d["txid"], d["index"]), d["value"], self.w.root(acct, d["g"]), d["lineage"], "sweep") for d in deps]
-        total = sum(i["utxo_value"] for i in inputs)
-        outputs = [m.output(total - fee - payment, self.w.script(acct, live["g"] + 1, live["lineage"]), live["C"], 0)]
-        if payment:
-            outputs.append(m.output(payment, self.funder))
-        return m.transaction(inputs, outputs)
+        return builder.spend_tx(self.w.keys, acct, live, deps, fee, (self.funder, payment) if payment else None)
 
     def advance(self, name, deps=(), payment=0, attacks=None, acct=MAIN):
         """The live generation signs one spend (sweeping `deps`). Attacks built

@@ -64,6 +64,12 @@ A31a_genesis_without_covenant: REJECT [fail] txid 9c813f19b1ce5e3e01eb35ae52e618
 A31b_genesis_claiming_wrong_id: REJECT [covenant rules: input #0 and outputs with covenant id 2993b681faf6bb5e8fea9a297626569f86adaa65ab2b35007201f3b5483de49d do not correspond to the expected genesis hashing] txid 996062ff6ff3dc1bbb1b477ec2296331225b4e9fd022ae0d9621e1434af969fd -> ok
 A31c_genesis_adopting_foreign_continuation: REJECT [fail, pass] txid f8b8e4d5f37a016ad1d5a01168640a80076f65753d4a13d22837a6f559f80aa2 -> ok
 A31d_sweep_into_unbound_genesis: REJECT [pass, fail] txid 6773af047ae79cb9854b697d594595645b52e7888b04196df4f7940602317bf9 -> ok
+L1_old_key_spends_foreign_covenant_deposit_at_bound_address: REJECT [fail] txid 57bf1059cef7fc2f4763afe372419ff947c84b049bba1deca96a5e81888529af -> ok
+L2_old_key_restarts_genesis_from_bound_address: REJECT [fail] txid 308eb47e812f1153e927f735e87de8caea153399dea5fa1e0df05a68b87a8f00 -> ok
+L3_HAZARD_A0_late_deposit_spent_by_reused_key_0: ACCEPT [pass] txid d9d260e93909f6a3455e2bf452ce74372a71c92247b6c4392ddb297334e4729b -> ok
+L4_HAZARD_A1_late_deposit_spent_by_reused_key_1: ACCEPT [pass] txid 3b98377eef443db4cb8b1a5a72403a32800bf65c9c6496e4e3c8285377e7d860 -> ok
+L5_HAZARD_A1_foreign_covenant_deposit_bound_by_reused_key_1: ACCEPT [pass] txid f6e3cea945098f23723f050ae99dee8669052e46247b30a7ba6a24150fceb445 -> ok
+L6_A0_late_deposit_without_key_0: REJECT [fail] txid d9d260e93909f6a3455e2bf452ce74372a71c92247b6c4392ddb297334e4729b -> ok
 valid_tx_bound_signature: ACCEPT [pass, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
 reject_altered_lamport_secret: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
 reject_altered_opposite_hash: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
@@ -128,4 +134,4 @@ M_sweep_13_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pas
 M_sweep_14_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid 3539d7c17e8865f1baf6627ae6f41cd417c464764e319d05a0b89c0f9c26697a -> ok
 M_sweep_15_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid c35d08e8b96a78b63e4d842601c58de73e019b7ce140462078d1bc22e798ec0d -> ok
 
-129 transactions: 129 as expected, 0 mismatched
+135 transactions: 135 as expected, 0 mismatched

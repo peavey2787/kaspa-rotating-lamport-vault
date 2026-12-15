@@ -26,4 +26,6 @@ python3 -I -B "$T/design-d/run_d.py" check
 python3 -I -B "$T/design-d/run_d.py" measure
 python3 -I -B "$T/design-d/run_d.py" suite
 cargo clippy --release -q --manifest-path "$T/design-d/net/Cargo.toml" -- -D warnings
+cargo build --release -q --manifest-path "$T/design-d/net/Cargo.toml"
 python3 -I -B "$T/design-d/testnet/test_tn_wallet.py"
+python3 -I -B "$T/design-d/dwallet/test_dwallet.py"

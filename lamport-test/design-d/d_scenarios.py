@@ -22,7 +22,7 @@ PAYMENT = 2 * KAS
 PAYMENT_SCRIPT = m.baseline.PAYMENT_SCRIPT
 ORDINARY_SCRIPT = m.baseline.ORDINARY_SCRIPT
 NOT_EXECUTED = {
-    "A26": "wallet signing-log refusal: Design D has no wallet in this prototype (v5 wallet covers it)",
+    "A26": "wallet refusal of a second digest: a wallet rule, tested by dwallet/test_dwallet.py",
     "A27_consensus": "at most one of two conflicting transactions confirms: UTXO-set double-spend rule, needs a node",
     "A28": "double-spend of an already-swept deposit: UTXO-set rule, needs a node",
     "tx_version_0": "consensus rejects covenant bindings in a version-0 tx (CovenantBindingInV0, in-isolation rule) "
@@ -405,6 +405,49 @@ def bootstrap_cases(w):
     ]
 
 
+# ------------------------------------------- late deposits at used addresses
+
+def unbound_reuse(w, g, covenant=None):
+    """A late deposit at unbound A0/A1 spent by that generation's (already
+    used) key: S-A without a covenant, S-B with one. Accepted: the hazard the
+    wallet must refuse (one-time key reuse), not something the contract stops."""
+    deposit = m.d_input((f"{0xa5 + g:02x}" * 32, 3), DEPOSIT, w.root(g), NONE, "spend", covenant=covenant)
+    out = m.output(DEPOSIT - FEE, w.script(g + 1, covenant or NONE))
+    cov = covenant or m.covenant_id(deposit["prev_txid"], 3, [(0, out)])
+    tx = m.transaction([deposit], [dict(out, covenant_id=cov, authorizing_input=0)])
+    w.sign(tx, g=g, next_root=w.root(g + 1))
+    return tx
+
+
+def late_deposit_cases(w):
+    """An old key's only remaining reach is a late deposit at its own address."""
+    foreign = w.deposit(4, covenant=w.foreign)
+    foreign["d_entry"] = "spend"
+    keep_foreign = m.transaction([foreign], [m.output(DEPOSIT - FEE, w.script(LIVE + 1, w.C), w.foreign, 0)])
+    w.sign(keep_foreign, g=4)
+    plain = w.deposit(4)
+    plain["d_entry"] = "spend"
+    out = m.output(DEPOSIT - FEE, w.script(LIVE + 1, w.C))
+    new_genesis = m.transaction([plain], [dict(out, covenant_id=m.covenant_id(plain["prev_txid"], 0, [(0, out)]),
+                                               authorizing_input=0)])
+    w.sign(new_genesis, g=4)
+    forged = unbound_reuse(w, 0)
+    m.set_spend(forged, 0, [bytes(8192), bytes(8192)], w.root(1))
+    return [
+        rec("L1_old_key_spends_foreign_covenant_deposit_at_bound_address", keep_foreign, ["fail"],
+            rule="spend: input covenant must equal the bound lineage", group="late"),
+        rec("L2_old_key_restarts_genesis_from_bound_address", new_genesis, ["fail"],
+            rule="spend: S-A needs lineage 0", group="late"),
+        rec("L3_HAZARD_A0_late_deposit_spent_by_reused_key_0", unbound_reuse(w, 0), ok(1),
+            rule="accept: unbound A0 is S-A forever; wallet must refuse key reuse", group="late"),
+        rec("L4_HAZARD_A1_late_deposit_spent_by_reused_key_1", unbound_reuse(w, 1), ok(1),
+            rule="accept: unbound A1 is S-A forever; wallet must refuse key reuse", group="late"),
+        rec("L5_HAZARD_A1_foreign_covenant_deposit_bound_by_reused_key_1", unbound_reuse(w, 1, w.foreign), ok(1),
+            rule="accept: S-B binds whatever covenant the input carries", group="late"),
+        rec("L6_A0_late_deposit_without_key_0", forged, ["fail"], rule="Lamport", group="late"),
+    ]
+
+
 # ------------------------------------------- v5 suites re-run against Design D
 
 def base(w):
@@ -587,6 +630,6 @@ def measurement_cases(w, max_deposits=15):
 def all_cases(w):
     groups = [normal_cases, missing_live_cases, deposit_spend_cases, wrong_successor_cases, continuation_count_cases,
               merge_cases, foreign_covenant_output_cases, post_signing_cases, authorizing_input_cases, replay_cases,
-              fee_cases, unbound_and_index_cases, malformed_cases, bootstrap_cases, witness_cases, binding_cases,
-              successor_cases, measurement_cases]
+              fee_cases, unbound_and_index_cases, malformed_cases, bootstrap_cases, late_deposit_cases, witness_cases,
+              binding_cases, successor_cases, measurement_cases]
     return [case for group in groups for case in group(w)]

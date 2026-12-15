@@ -51,7 +51,9 @@ The covenant checks in S-B and S-C are:
 lineage-C address be spent, but **only when input 0 carries C**, meaning the
 live vault is spending in the same transaction (rules W1–W3). That spend's
 Lamport signature covers every swept input. So a late deposit sent to an old
-address is recoverable by the live vault and by nothing else.
+bound address is recoverable by the live vault and by nothing else; its own spent key cannot
+move it (scenarios L1, L2). A0/A1 are different: their keys still can (L3–L5), so the wallet
+never lets them sign again.
 
 **What consensus does and does not enforce.** Consensus (`covenants.rs`)
 neither limits merges nor forks, and any input can create a genesis.
@@ -66,7 +68,7 @@ X2/X3 are therefore enforced by the contract, and were confirmed on-chain
   Python                         ▼                     Rust (official crates)
   d_model.py   oracle: digest, Lamport, scripts   measure/     TxScriptEngine + MassCalculator
   v5_keys.py   HMAC(seed, account, gen) keys      design_d.rs  shared tx builder + verdicts
-  signing_log  write-ahead, one digest per key    net/ dnet    wRPC via resolver: utxos, submit,
+  dwallet      journal, deterministic tx, recovery net/ dnet    wRPC via resolver: utxos, submit,
   tn_wallet    fee cap before signing, state                   mempool, funder (P2PK), covenant txs
   run_testnet / merge_tests / race_test / timing_test  ──JSON record──►  dnet submit
 ```
@@ -75,7 +77,7 @@ X2/X3 are therefore enforced by the contract, and were confirmed on-chain
 
 1. The Python side builds it from the oracle model.
 2. The fee is decided and capped *before* signing.
-3. The signing log commits the key to that one digest.
+3. The key is committed to that one digest: the recorded runs used the permanent signing log; the harness now uses the pending journal (`dwallet/journal.py`).
 4. The Lamport key signs.
 5. `dnet submit --dry-run` validates it with the official engine and mass
    calculator.
@@ -89,7 +91,7 @@ The node's verdicts are appended verbatim to `results/testnet-log.jsonl`.
 | Layer | Tool | Scope |
 |---|---|---|
 | Compile | official `silverc` v1.0.2 | every variant compiles |
-| Debugger | official `silverscript-cli-debugger` | 377 cases + 512 bit cases (Design D) |
-| Independent engine | `measure` `dvault` (kaspa-txscript 2.2.0) | 129 txs + 256 bit txs; 77/77 rejection attributions |
-| Wallet | `test_lifecycle.py`, `test_tn_wallet.py` | key reuse refused, fee cap, disposable-key guard |
+| Debugger | official `silverscript-cli-debugger` | 383 cases + 512 bit cases (Design D) |
+| Independent engine | `measure` `dvault` (kaspa-txscript 2.2.0) | 135 txs + 256 bit txs; 80/80 rejection attributions |
+| Wallet | `test_lifecycle.py` (v5), `test_tn_wallet.py`, `dwallet/test_dwallet.py` (Design D) | key reuse, journal integrity, determinism, reorganization, recovery, fee and mass caps, disposable-key guard |
 | Network | testnet-10, node 2.1.0 | see `TESTNET.md`, `ADVERSARIAL-TESTS.md`, `TIMING.md` |

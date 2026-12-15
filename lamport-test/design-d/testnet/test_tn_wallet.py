@@ -3,7 +3,6 @@
     python -I -B test_tn_wallet.py
 """
 import json
-import os
 import sys
 import tempfile
 import unittest
@@ -32,12 +31,11 @@ class FeePolicy(unittest.TestCase):
         self.assertEqual(tw.capped_fee(9_073_000), 9_981_000)
 
 
-class SigningLog(unittest.TestCase):
+class Journal(unittest.TestCase):
     def setUp(self):
         self.state = Path(tempfile.mkdtemp())
-        (self.state / "seed.hex").write_text(os.urandom(32).hex())
         tw.STATE = self.state
-        self.w = tw.Wallet()
+        self.w = tw.Wallet()  # new seed: new journal
 
     def tx(self, value):
         inp = tw.m.d_input(("11" * 32, 0), 10 * tw.KAS, self.w.root(7, 0), tw.NONE, "spend")
@@ -52,6 +50,11 @@ class SigningLog(unittest.TestCase):
         with self.assertRaises(tw.KeyReuseError):
             self.w.sign(7, 0, self.tx(9 * tw.KAS - 1), self.w.root(7, 1))
 
+    def test_existing_seed_without_journal_refused(self):
+        (self.state / "journal.jsonl").unlink()
+        with self.assertRaises(tw.JournalMissingError):
+            tw.Wallet()
+
     def test_refusal_survives_restart(self):
         self.w.sign(7, 0, self.tx(9 * tw.KAS), self.w.root(7, 1))
         restarted = tw.Wallet()
@@ -60,7 +63,7 @@ class SigningLog(unittest.TestCase):
 
 
 class DisposableRaceKey(unittest.TestCase):
-    """The only signing-log bypass refuses everything but the disposable race lineage."""
+    """The only journal bypass refuses everything but the disposable race lineage."""
 
     def setUp(self):
         self.state = Path(tempfile.mkdtemp())
@@ -94,7 +97,7 @@ class DisposableRaceKey(unittest.TestCase):
         record = json.loads((self.state / "c.jsonl").read_text())
         self.assertEqual(record["status"], "PERMANENTLY COMPROMISED")
         self.assertNotEqual(record["first_digest"], record["second_digest"])
-        self.assertIsNone(normal.log.record(self.race.ACCT, 2))
+        self.assertIsNone(normal.journal.record(self.race.ACCT, 2))
         with self.assertRaises(tw.KeyReuseError):  # the normal signing path still refuses
             disposable.sign(self.race.ACCT, 2, b, disposable.root(self.race.ACCT, 3))
 

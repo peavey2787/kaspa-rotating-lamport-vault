@@ -132,7 +132,7 @@ def halted(run):
     committed to that digest and can never sign again: lineage 1 ends at g8."""
     w = run.w
     if not w.step("main/halted"):
-        w.done("main/halted", {"live": w.step("live"), "signing_log": w.log.record(MAIN, 8)["digest"],
+        w.done("main/halted", {"live": w.step("live"), "journal_digest": w.journal.record(MAIN, 8)["digest"],
                                "stranded_deposits": w.step("deposits/max sweep") + w.step("conflict/leftover")})
 
 
@@ -193,13 +193,13 @@ def key_reuse_check(run):
     except KeyReuseError as e:
         outcome = f"refused: {e}"
     same = copy(spent)
-    digest_before = w.log.record(MAIN, 4)["digest"]
+    digest_before = w.journal.record(MAIN, 4)["digest"]
     w.sign(MAIN, 4, same, w.root(MAIN, 5))  # the same digest: identical witness, nothing new revealed
     identical = same["inputs"][0]["d_args"] == spent["inputs"][0]["d_args"]
     w.done("keyreuse", {"second_digest": outcome, "same_digest_identical_witness": identical, "digest": digest_before})
     log_event("keyreuse", w.step("keyreuse"))
     if not outcome.startswith("refused") or not identical:
-        raise RuntimeError("signing log check failed")
+        raise RuntimeError("journal check failed")
     resubmit = w.submit("rebroadcast of the logged g4 payment (already confirmed)", same, False)
     w.done("rebroadcast", resubmit.get("node"))
 

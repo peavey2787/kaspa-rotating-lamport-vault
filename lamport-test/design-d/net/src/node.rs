@@ -4,7 +4,7 @@
 use std::time::Duration;
 
 use kaspa_addresses::{Address, Prefix};
-use kaspa_consensus_core::tx::ScriptPublicKey;
+use kaspa_consensus_core::tx::{ScriptPublicKey, Transaction};
 use kaspa_rpc_core::api::rpc::RpcApi;
 use kaspa_rpc_core::{RpcTransaction, RpcTransactionId};
 use kaspa_txscript::extract_script_pub_key_address;
@@ -128,6 +128,34 @@ impl Node {
             Err(e) if e.to_string().to_lowercase().contains("not found") => Ok(None),
             Err(e) => Err(e.into()),
         }
+    }
+
+    /// Mempool transactions (orphans included) spending outputs locked to
+    /// `script`: each spender's txid and the outpoints it consumes.
+    pub async fn spenders(&self, script: &[u8]) -> Res<Vec<Value>> {
+        let entries = self
+            .client
+            .get_mempool_entries_by_addresses(vec![address_of(script)?], true, false)
+            .await?;
+        let mut out = Vec::new();
+        for entry in entries.into_iter().flat_map(|e| e.sending) {
+            let txid = Transaction::try_from(entry.transaction.clone())?
+                .id()
+                .to_string();
+            let spends: Vec<String> = entry
+                .transaction
+                .inputs
+                .iter()
+                .map(|i| {
+                    format!(
+                        "{}:{}",
+                        i.previous_outpoint.transaction_id, i.previous_outpoint.index
+                    )
+                })
+                .collect();
+            out.push(json!({"txid": txid, "spends": spends, "is_orphan": entry.is_orphan}));
+        }
+        Ok(out)
     }
 
     /// The node's verdict: Ok(txid) or Err(its rejection message, verbatim).

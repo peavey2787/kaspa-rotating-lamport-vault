@@ -14,7 +14,7 @@ does exactly that: genesis group G puts four outputs at unbound Design D
 addresses (sacrificial accounts 201-204); each is then bound by its own S-B,
 giving four live Design D vaults that all carry G. Each owner-signed merge or
 split attempt spends one of those generations' one-time keys on exactly one
-(invalid) digest, so the signing log is never bypassed.
+(invalid) digest, so the pending journal is never bypassed.
 """
 import json
 import sys

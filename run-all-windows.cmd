@@ -23,4 +23,6 @@ py -I -B "%T%\design-d\run_d.py" check || exit /b 1
 py -I -B "%T%\design-d\run_d.py" measure || exit /b 1
 py -I -B "%T%\design-d\run_d.py" suite || exit /b 1
 cargo clippy --release -q --manifest-path "%T%\design-d\net\Cargo.toml" -- -D warnings || exit /b 1
+cargo build --release -q --manifest-path "%T%\design-d\net\Cargo.toml" || exit /b 1
 py -I -B "%T%\design-d\testnet\test_tn_wallet.py" || exit /b 1
+py -I -B "%T%\design-d\dwallet\test_dwallet.py" || exit /b 1

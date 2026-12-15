@@ -5,6 +5,7 @@
 //!   dnet address  <script_hex>                  testnet address of a script public key
 //!   dnet utxos    <script_hex>...               UTXO-index entries (with covenant ids)
 //!   dnet mempool  <txid>                        mempool entry or null
+//!   dnet spenders <script_hex>                  mempool txs (orphans too) spending outputs of that script
 //!   dnet pay      <keyfile> <outputs.json>      funder pays [{script_hex, value}] (+ change); submits
 //!   dnet cov      <keyfile> <spec.json>       funder-signed tx with covenant bindings (src/covtx.rs); submits
 //!   dnet submit   <artifact> <record.json> [--dry-run]
@@ -177,6 +178,10 @@ async fn run(args: &[String]) -> Res<Value> {
             Ok(
                 json!({"entry": node.in_mempool(RpcHash::from_bytes(hex32(&json!(arg(1)?))?)).await?}),
             )
+        }
+        "spenders" => {
+            let node = Node::connect().await?;
+            Ok(json!({"spenders": node.spenders(&hex(arg(1)?)?).await?, "node_url": node.url()}))
         }
         "pay" => pay(arg(1)?, arg(2)?).await,
         "cov" => covtx::cov(arg(1)?, arg(2)?).await,

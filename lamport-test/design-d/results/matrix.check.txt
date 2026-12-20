@@ -70,6 +70,16 @@ L3_HAZARD_A0_late_deposit_spent_by_reused_key_0: ACCEPT [pass] txid d9d260e93909
 L4_HAZARD_A1_late_deposit_spent_by_reused_key_1: ACCEPT [pass] txid 3b98377eef443db4cb8b1a5a72403a32800bf65c9c6496e4e3c8285377e7d860 -> ok
 L5_HAZARD_A1_foreign_covenant_deposit_bound_by_reused_key_1: ACCEPT [pass] txid f6e3cea945098f23723f050ae99dee8669052e46247b30a7ba6a24150fceb445 -> ok
 L6_A0_late_deposit_without_key_0: REJECT [fail] txid d9d260e93909f6a3455e2bf452ce74372a71c92247b6c4392ddb297334e4729b -> ok
+I1_inbox_deposit_swept_by_live_vault: ACCEPT [pass, pass] txid aeca6c430fb8ef162561c5f33b8a47318f583cce402aa837abcfe281e88a4557 -> ok
+I2_two_deposits_at_one_inbox_address: ACCEPT [pass, pass, pass] txid a72f2204419fe892603f8b39171c4e8ad61aa0ba8a16be0408758892264685e0 -> ok
+I3_inbox_and_old_address_deposits_with_payment: ACCEPT [pass, pass, pass] txid 49f07e8b08d5447baf7ad1ce815837a68c7586b8b22d91f1e6fa55c030a9e88c -> ok
+I4_inbox_without_live_vault: REJECT [pass, fail] txid f7dba48990b7bb8f99aa2e1fea440aa287f437df656aea9efb40712b55b3fe29 -> ok
+I5_inbox_next_to_foreign_lineage_vault: REJECT [pass, fail] txid fd8c17ef0a11172fdd8233d9d879cc02f27fb899180a1ba6ad6223e464759080 -> ok
+I6_old_bound_key_at_input_0_claims_inbox: REJECT [fail, fail] txid 24abbb42fa0b6361bcb9b6c1a7699ce28c389451f26508f3c741b6d4a85475af -> ok
+I7_inbox_at_index_0: REJECT [fail, fail] txid d9164c3c8ebe014fd8df88108416f68f6aa4a5c727d5144755d8e9cf83652176 -> ok
+I8_inbox_added_after_signing: REJECT [fail, pass] txid aeca6c430fb8ef162561c5f33b8a47318f583cce402aa837abcfe281e88a4557 -> ok
+I9_inbox_value_burned_as_fee: REJECT [fail, pass] txid 5c679a437014e968c1398856d5a91f26b896740d5c7c1dfeff0ca31f135a509e -> ok
+I10_inbox_with_zero_lineage: REJECT [pass, fail] txid f7dba48990b7bb8f99aa2e1fea440aa287f437df656aea9efb40712b55b3fe29 -> ok
 valid_tx_bound_signature: ACCEPT [pass, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
 reject_altered_lamport_secret: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
 reject_altered_opposite_hash: REJECT [fail, pass] txid eecd1a64350fc4041a11929a7acaf40fe01f023b6b674332ab1fb7176f180bae -> ok
@@ -133,5 +143,8 @@ M_sweep_12_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pas
 M_sweep_13_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid f136f70851b969a9e6bca9bf551a85e5154c90fd4fa3a797ac015d4383799068 -> ok
 M_sweep_14_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid 3539d7c17e8865f1baf6627ae6f41cd417c464764e319d05a0b89c0f9c26697a -> ok
 M_sweep_15_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid c35d08e8b96a78b63e4d842601c58de73e019b7ce140462078d1bc22e798ec0d -> ok
+M_inbox_sweep_01_deposits: ACCEPT [pass, pass] txid 8ecaac4d13dad9d2f0368f4b85ce222c985cf8d78e0179ada61dd84ab711e3ff -> ok
+M_inbox_sweep_07_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass] txid d9046d80a08f451d2cf68da41f90d0d9c79c3c7e34ff8e4c8d951a386fb3b40b -> ok
+M_inbox_sweep_15_deposits: ACCEPT [pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass, pass] txid 0370e749f49efc9af82b8b6edc9a4a24c6f1a600ee1ae6f53eb1d5804105bbb7 -> ok
 
-135 transactions: 135 as expected, 0 mismatched
+148 transactions: 148 as expected, 0 mismatched

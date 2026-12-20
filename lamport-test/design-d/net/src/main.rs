@@ -4,6 +4,8 @@
 //!   dnet funder   <keyfile>                     funding address (key created on first use)
 //!   dnet address  <script_hex>                  testnet address of a script public key
 //!   dnet utxos    <script_hex>...               UTXO-index entries (with covenant ids)
+//!   dnet evidence <script_hex>...               sweep-eligibility evidence: server identity, pruning
+//!                                               point DAA score, then UTXO-index entries (rule E)
 //!   dnet mempool  <txid>                        mempool entry or null
 //!   dnet spenders <script_hex>                  mempool txs (orphans too) spending outputs of that script
 //!   dnet pay      <keyfile> <outputs.json>      funder pays [{script_hex, value}] (+ change); submits
@@ -13,6 +15,7 @@
 //!                                               LOCAL verdict and masses, then submits it to the node
 //!                                               whatever the local verdict, and prints the node's answer
 //!
+//! DNET_RPC_URL=<wrpc borsh url> uses that node instead of the public resolver.
 //! Output is one JSON object on stdout. The node's rejection text is printed verbatim.
 
 mod covtx;
@@ -172,6 +175,11 @@ async fn run(args: &[String]) -> Res<Value> {
             Ok(
                 json!({"virtual_daa_score": node.virtual_daa().await?, "utxos": node.utxos(&scripts).await?, "node_url": node.url()}),
             )
+        }
+        "evidence" => {
+            let node = Node::connect().await?;
+            let scripts = args[1..].iter().map(|s| hex(s)).collect::<Res<Vec<_>>>()?;
+            node.evidence(&scripts).await
         }
         "mempool" => {
             let node = Node::connect().await?;

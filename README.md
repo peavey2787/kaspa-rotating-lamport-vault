@@ -14,6 +14,19 @@ The contract and the test harness were run against real Kaspa consensus on
 **testnet-10** (rusty-kaspa 2.1.0). The Design D wallet (`dwallet/`) is
 tested offline against the official engine; it has not yet run on testnet.
 
+## Approaches in this repository
+
+| Approach | What it is | How it differs |
+|---|---|---|
+| **v1–v6** (`fee-study/`) | Lamport and Winternitz signature verifiers | Same idea, different encodings; compared for size and fee. Each spend just rotates to the next key. |
+| **v5** (`wallet/`) | The leanest Lamport hash-list vault | The baseline that Design D extends. Funds sent to an old address need that old key. |
+| **v3** | Chunked Lamport variant | Kept as a fallback if v5's encoding ever has to change. |
+| **Design D** (`design-d/`) | v5 plus a covenant lineage | **The main focus.** Deposits to *any* earlier vault address can be swept by the live vault, and only by it. |
+| Inbox, LMS (research) | One reusable deposit address; a many-time hash-based signature | Experimental, not reviewed, not run on testnet. |
+
+Current work: optimizing Design D's cost (see
+`lamport-test/design-d/OPTIMIZATION-STUDY.md`) without weakening it.
+
 ## Key numbers (measured on testnet-10)
 
 | | Size | Min fee | Paid fee | Time to block |
@@ -36,7 +49,8 @@ tested offline against the official engine; it has not yet run on testnet.
   - debugger: 383/383 cases and 512/512 bit cases;
   - independent execution check: 135/135 transactions and 256/256 bit transactions;
   - rejections attributed to the right rule: 80/80;
-  - Design D wallet: 25 regression tests.
+  - Design D wallet: 39 regression tests, 14 of them for sweep finality
+    (R7).
 - **On-chain adversarial tests:** **0 invalid transactions accepted**. They
   cover merges, splits, forged covenant IDs, replay, double spend, a genuine
   conflicting-spend race, the mass and fee limits, and version 0.
@@ -48,7 +62,7 @@ tested offline against the official engine; it has not yet run on testnet.
 | `lamport-test/design-d/d-lineage-vault.sil` (+ `.json`) | **Design D contract** and its compiled artifact |
 | `lamport-test/design-d/` | Contract composer, Python oracle model, scenario suite, debugger fixtures |
 | `lamport-test/design-d/net/` | **`dnet`**: Rust testnet harness (official `kaspa-wrpc-client`, resolver, build/sign/submit) |
-| `lamport-test/design-d/dwallet/` | **Design D wallet**: rolling journal, deterministic transactions, recovery from the UTXO set |
+| `lamport-test/design-d/dwallet/` | **Design D wallet**: rolling journal, deterministic transactions, recovery from the UTXO set, sweep finality (`finality.py`) |
 | `lamport-test/design-d/testnet/` | Testnet wallet layer, on-chain scenarios, merge/race/timing tests, **results and txids** |
 | `lamport-test/wallet/` | Lamport key derivation (`v5_keys.py`); the v5 wallet and its signing log |
 | `lamport-test/fee-study/` | v1–v6 Lamport and Winternitz variants. **v5** is the baseline that Design D extends; **v3** is the fallback |
@@ -141,12 +155,42 @@ excludes it.
   with one key lets others forge. The wallet writes each digest to a small
   local journal *before* signing, and it only rebroadcasts what it has
   signed. Transactions are deterministic, so a restart rebuilds the same
-  digest. `settle()` removes entries once they are final (12 h).
+  digest. `settle()` removes entries once the live output is final by the
+  rule below.
 
   If the journal is lost, the wallet refuses to sign until `recover()`
   rebuilds it from the chain. The live generation stays locked until you
   confirm that no signed transaction exists outside the wallet. See
   [`WALLET-D.md`](lamport-test/design-d/dwallet/WALLET-D.md).
+- **Deposits are swept only once they are final (R7).** A sweep signs over
+  its deposits. If a deposit were reorganized out after the sweep was
+  signed, that sweep could never confirm. The live key could not sign
+  anything else without being reused. So before any key signs, the wallet
+  requires every deposit to pass [`dwallet/finality.py`](lamport-test/design-d/dwallet/finality.py)
+  rule E. The same rule decides when journal entries roll off.
+
+  **Rule E:** on the node and on every configured witness node
+  (`DNET_RPC_URL`), the wallet asks in this order:
+  - `GetServerInfo`: network, synced, UTXO index;
+  - `GetBlockDagInfo.pruningPointHash`, then that block's header
+    `daaScore` (P);
+  - only then the UTXO entry.
+
+  The entry's `blockDaaScore` must be below P on every node, and every node
+  must return an identical entry. Any error, disagreement or missing field
+  refuses the whole batch, with nothing signed.
+
+  **Why this is enough:** the `blockDaaScore` is that of the chain block that
+  accepted the deposit. DAA score strictly increases along the chain, and
+  the pruning point lies below the finality point, which the node never
+  reorganizes past (kaspa-consensus 2.1.0).
+
+  **The cost is a wait:** about **30–42 hours** after acceptance (39 h
+  observed on testnet-10), not the 12-hour finality window. The pruning point
+  trails finality and advances once per finality epoch.
+
+  **Assumptions:** the network's finality rule holds, and at least one
+  configured node is honest.
 - **Setup needs care: A0 and A1 are not deposit addresses.** The vault binds
   to its covenant lineage only at generation 1 → 2. Coins sent to A0 or A1,
   other than the setup transactions themselves, cannot be swept. Only the
@@ -161,8 +205,40 @@ excludes it.
 - **Limits of the network tests:**
   - both race transactions reached a single node, so a race between nodes
     was not observed;
-  - confirmations are shallow and finality was not measured;
+  - confirmations are shallow, and no deposit crossing the finality
+    boundary was swept on-chain. Rule E is tested offline (39 wallet tests).
+    Its node fields were read live, read-only, through `dnet evidence` on
+    testnet-10. Pointing `DNET_RPC_URL` at a specific witness node has not
+    been tried against a live node;
   - time-to-block figures are upper bounds with about 1 s resolution.
 - **Funding A0** uses an ordinary Schnorr (P2PK) wallet, which is not
   post-quantum. After that the vault pays its own fees; no Schnorr key is
   needed.
+
+## Ways funds can be stranded or lost
+
+Every known way, for this repository's Design D vault and wallet.
+**Lost** means no one can recover the funds, or someone else can take them.
+**Stranded** means they stay put until something outside the wallet
+changes. **Delayed** means the wallet can still move them later.
+
+| # | What happens | Outcome | Guard |
+|--:|---|---|---|
+| 1 | **The seed is lost.** | **Lost**: every generation and every unswept deposit | Back up the seed. Nothing else can rebuild the keys |
+| 2 | **One generation's key signs two different transactions.** For example, two wallets run the same seed and account, an old journal backup is restored, or a quarantine is released on a false statement | **Lost**: anyone who sees both signatures can forge a spend of that generation | The journal commits one digest per generation before signing. Only ever run one wallet per seed and account |
+| 3 | **A signed transaction exists outside the wallet and the journal is lost.** | **Stranded**: `recover()` quarantines the live generation. Releasing it on a false statement leads to #2 | Keep the journal. Release only when certain |
+| 4 | **Coins are sent to A0 or A1** other than by the setup transactions | **Stranded permanently**: only the spent key 0 or 1 could move them, and the wallet refuses to reuse it | Never deposit to A0 or A1 |
+| 5 | **Coins are sent to another vault's or lineage's address**, or to a mistyped one | **Lost** to this vault: this lineage cannot sweep them | Check the address |
+| 6 | **A signed vault transaction never confirms.** For example, a deposit it sweeps is reorganized out, or the fee it carries stops being enough | **Stranded** at that generation: the fee is fixed at signing, and re-signing would reuse the key (#2). Rule E prevents the reorganization case unless every configured node lies or finality is violated. A fee shortfall can only be waited out | Rule E; rebroadcast with `rebroadcast()` |
+| 7 | **The network's minimum fee for one rotation rises above the contract's `MAX_FEE` (0.5 KAS)**, which is fixed in the contract | **Stranded**: no valid spend exists until fees fall | Today's rotation needs about 0.09 KAS |
+| 8 | **A deposit is worth less than the cost of sweeping it** (about 0.0575 KAS) | **Stranded** as dust: sweeping costs more than it returns | Don't send dust |
+| 9 | **A foreign-covenant UTXO is sent to a bound address** | Swept into the vault, which ends that foreign covenant: a loss to its owner (A34, tested locally only) | — |
+| 10 | **Coins sit in the funder's Schnorr (P2PK) key** before they fund A0 | Exposed to a future quantum attacker, like any Schnorr address | Fund A0 and bootstrap promptly |
+| 11 | **A deposit is not yet final by rule E** (about 30–42 h) | **Delayed**: cannot be swept yet | Wait |
+| 12 | **No node, or not every configured node, can show the evidence.** For example, nodes are unavailable, unsynced, on the wrong network, without a UTXO index, or disagree | **Delayed**: sweeps and `settle()` refuse | Use your own nodes |
+| 13 | **More than 7 deposits are waiting** | **Delayed**: takes several sweeps, each a full vault spend | — |
+| 14 | **A deposit goes to an address of a generation not yet reached** | **Delayed** until the vault reaches that generation; the wallet then accepts it as a sweepable address (generation ≤ live). Not tested on-chain or in the contract suite | Deposit only to addresses the wallet has shown you |
+| 15 | **The lineage id C is lost** | **Delayed**: an indexer can find it again from A0's history | Write C down; it is public |
+| 16 | **A node lies during a seed-only recovery** | **Delayed** or wrongly quarantined: recovery has nothing to check the node against | Recover against your own node |
+| 17 | **A defect in the contract, the compiler or the wallet** | Unknown: this code is **not audited** | Testnet only |
+

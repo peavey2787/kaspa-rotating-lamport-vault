@@ -19,3 +19,6 @@
 | M_sweep_13_deposits | 14 | 1 | 419258 | 440028 | 1677032 / 838516 | 0 | 838516 | transient | 0.83852 | 0.50000 | EXCEEDED |
 | M_sweep_14_deposits | 15 | 1 | 448019 | 469289 | 1792076 / 896038 | 0 | 896038 | transient | 0.89604 | 0.50000 | EXCEEDED |
 | M_sweep_15_deposits | 16 | 1 | 476780 | 498650 | 1907120 / 953560 | 0 | 953560 | transient | 0.95356 | 0.50000 | EXCEEDED |
+| M_inbox_sweep_01_deposits | 2 | 1 | 45549 | 59319 | 182196 / 91098 | 0 | 91098 | transient | 0.09110 | 0.50000 | within |
+| M_inbox_sweep_07_deposits | 8 | 1 | 46653 | 60623 | 186612 / 93306 | 0 | 93306 | transient | 0.09331 | 0.50000 | within |
+| M_inbox_sweep_15_deposits | 16 | 1 | 48125 | 62495 | 192500 / 96250 | 0 | 96250 | transient | 0.09625 | 0.50000 | within |

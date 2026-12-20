@@ -1,8 +1,10 @@
 """What the wallet needs from a node, served by net/dnet (testnet-10).
 
-Every answer comes from whichever public node the resolver picks: the wallet
-cross-checks it against its own journal (vault.py, continuity) instead of
-trusting it, but a seed-only recovery has nothing to check against."""
+Every answer comes from one node: the one at `rpc_url`, or else whichever
+public node the resolver picks. The wallet cross-checks it against its own
+journal (vault.py, continuity) instead of trusting it, and finality needs the
+same evidence from every configured node (finality.py), but a seed-only
+recovery has nothing to check against."""
 from .dnet_cli import dnet, submit_record
 
 
@@ -17,14 +19,22 @@ def _answer(reply: dict) -> dict:
 
 
 class DnetChain:
+    network = "testnet-10"
+
+    def __init__(self, rpc_url=None):
+        self.rpc_url = rpc_url
+
     def unspent(self, scripts):
-        """(virtual DAA score, UTXO-index entries locked to `scripts`)."""
-        reply = _answer(dnet("utxos", *scripts))
-        return reply["virtual_daa_score"], reply["utxos"]
+        """UTXO-index entries locked to `scripts`."""
+        return _answer(dnet("utxos", *scripts, rpc_url=self.rpc_url))["utxos"]
+
+    def evidence(self, scripts):
+        """Rule E evidence: server identity, pruning-point DAA score, then the entries."""
+        return _answer(dnet("evidence", *scripts, rpc_url=self.rpc_url))
 
     def spenders(self, script: str):
         """Mempool transactions spending outputs locked to `script`."""
-        return _answer(dnet("spenders", script))["spenders"]
+        return _answer(dnet("spenders", script, rpc_url=self.rpc_url))["spenders"]
 
     def preflight(self, tx) -> dict:
         """Official engine verdicts, txid and mass, offline."""

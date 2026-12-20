@@ -1,0 +1,16 @@
+pragma silverscript ^0.1.0;
+// Design D reusable deposit address (EXPERIMENTAL prototype, see DESIGN-D.md).
+// One P2SH address per lineage: it never changes when the vault rotates.
+// A deposit here can be spent only as an input next to the live vault, which
+// is input 0 and carries the lineage covenant. Consensus lets only the live
+// vault carry the lineage (it permits exactly one continuation), and the live
+// vault runs spend: its one-time Lamport signature covers every input and
+// output, and its fee cap covers the sum of all inputs. So the vault key is
+// the sole authority over a deposit here, and the vault pays the fee.
+contract LineageInbox(byte[32] lineageId) {
+    entry sweep() {
+        require(this.activeInputIndex != 0);
+        require(lineageId != byte[32](0x0000000000000000000000000000000000000000000000000000000000000000));
+        require(OpInputCovenantId(0) == lineageId);
+    }
+}

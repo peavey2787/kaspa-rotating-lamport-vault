@@ -21,8 +21,9 @@ sys.path.insert(0, str(DESIGN_D))
 
 from dwallet import builder  # noqa: E402
 from dwallet.chain import DnetChain  # noqa: E402
-from dwallet.journal import (FINALITY_DEPTH, JournalCorruptError, JournalError, JournalMissingError,  # noqa: E402
-                             KeyReuseError, PendingJournal, QuarantinedError)
+from dwallet.finality import NotFinalError  # noqa: E402
+from dwallet.journal import (JournalCorruptError, JournalError, JournalMissingError, KeyReuseError,  # noqa: E402
+                             PendingJournal, QuarantinedError)
 from dwallet.keys import VaultKeys  # noqa: E402
 from dwallet.vault import RELEASE_STATEMENT, DesignDVault, VaultError  # noqa: E402
 
@@ -33,11 +34,37 @@ PAYEE = "51"  # anyone-can-spend payee script: a payment output only, never an i
 
 
 class FakeChain:
-    """UTXO set + mempool. preflight is the official offline dry run."""
+    """UTXO set + mempool + pruning point. preflight is the official offline dry run.
+    `answer` overrides fields of the evidence reply (None drops one; "down"
+    makes the node unreachable); `calls` records every node query in order."""
+    network = "testnet-10"
 
     def __init__(self):
         self.utxos, self.mempool, self.daa, self.submitted, self.hold = {}, {}, 1_000, [], False
+        self.pruning_daa, self.answer, self.calls = 0, {}, []
         self.real = DnetChain()
+
+    def finalize(self):
+        """Everything accepted so far falls below the pruning point."""
+        self.pruning_daa, self.daa = self.daa + 1, self.daa + 2
+
+    def evidence(self, scripts):
+        self.calls.append("evidence")
+        if self.answer.get("down"):
+            raise ConnectionError("node unavailable")
+        wanted = set(scripts)
+        reply = {"network_id": self.network, "is_synced": True, "has_utxo_index": True,
+                 "pruning_point_daa_score": self.pruning_daa,
+                 "utxos": [dict(u) for u in self.utxos.values() if u["script_hex"] in wanted]}
+        reply.update({k: v for k, v in self.answer.items() if k != "down"})
+        return {k: v for k, v in reply.items() if v is not None}
+
+    def witness(self):
+        """An independent node that currently sees the same UTXO set."""
+        other = FakeChain()
+        other.utxos = {k: dict(v) for k, v in self.utxos.items()}
+        other.pruning_daa = self.pruning_daa
+        return other
 
     def fund(self, script_hex, value, covenant=None):
         txid = os.urandom(32).hex()
@@ -46,8 +73,9 @@ class FakeChain:
         return {"txid": txid, "index": 0, "value": value}
 
     def unspent(self, scripts):
+        self.calls.append("unspent")
         wanted = set(scripts)
-        return self.daa, [dict(u) for u in self.utxos.values() if u["script_hex"] in wanted]
+        return [dict(u) for u in self.utxos.values() if u["script_hex"] in wanted]
 
     def spenders(self, script):
         return [{"txid": txid, "spends": [f"{i['prev_txid']}:{i['prev_index']}" for i in tx["inputs"]]}
@@ -109,9 +137,12 @@ class Base(unittest.TestCase):
             "script_hex": self.vault.script(live["g"]), "covenant_id": self.vault.C, "block_daa_score": self.chain.daa}})
         return tx
 
-    def deposit(self, g, value=KAS):
-        d = self.chain.fund(self.vault.script(g), value)
-        return dict(d, g=g)
+    def deposit(self, g, value=KAS, final=True):
+        """A deposit at generation g's address; final (below the pruning point) unless asked otherwise."""
+        d = dict(self.chain.fund(self.vault.script(g), value), g=g)
+        if final:
+            self.chain.finalize()
+        return d
 
 
 class Journal(unittest.TestCase):
@@ -196,7 +227,7 @@ print(keys.digest(tx).hex())
 """
 
     def intent(self):
-        live = {k: v for k, v in self.vault.live().items() if k != "depth"}
+        live = dict(self.vault.live())
         live["lineage"] = live["lineage"].hex()
         deposits = [dict(self.deposit(g), lineage=self.vault.C) for g in (2, 2)]
         return {"seed": self.keys.seed.hex(), "account": ACCOUNT, "live": live, "deposits": deposits,
@@ -224,8 +255,10 @@ print(keys.digest(tx).hex())
 
     def test_duplicate_deposit_refused_before_signing(self):
         d = self.deposit(2)
-        with self.assertRaises(ValueError):
+        self.chain.calls.clear()
+        with self.assertRaises(NotFinalError):
             self.vault.spend(deposits=[d, d])
+        self.assertEqual(self.chain.calls, [])  # refused before any node was asked
         self.assertIsNone(self.vault.journal.record(ACCOUNT, self.vault.live()["g"]))
 
 
@@ -237,7 +270,7 @@ class Operations(Base):
         self.assertEqual(self.vault.live()["g"], 5)
         self.assertFalse(self.vault.settle())  # not final: nothing rolls off
         self.assertEqual(len(self.vault.journal.pending), 5)
-        self.chain.daa += FINALITY_DEPTH
+        self.chain.finalize()
         self.assertTrue(self.vault.settle())
         self.assertEqual(self.reopen().journal.pending, {})
         self.assertEqual(self.vault.journal.high_water(ACCOUNT), 4)
@@ -308,7 +341,7 @@ class NodeView(Base):
 
     def test_stale_node_cannot_reach_settled_generations(self):
         self.vault.spend()
-        self.chain.daa += FINALITY_DEPTH
+        self.chain.finalize()
         self.vault.settle()
         stale = dict(self.chain.utxos)
         self.vault.spend()
@@ -325,12 +358,130 @@ class NodeView(Base):
         with self.assertRaises(KeyReuseError):  # pending: committed to the real S-A digest
             self.vault.journal.authorize(ACCOUNT, 0, self.keys.digest(sa), sa)
         self.vault.spend()
-        self.chain.daa += FINALITY_DEPTH
+        self.chain.finalize()
         self.assertTrue(self.vault.settle())
         self.assertGreaterEqual(self.vault.journal.high_water(ACCOUNT), 1)
         for g in (0, 1):  # settled: refused whatever the digest
             with self.assertRaises(KeyReuseError):
                 self.vault.journal.authorize(ACCOUNT, g, self.keys.digest(sa), sa)
+
+
+class Finality(Base):
+    """R7, rule E (finality.py): no key signs over an output a node could still undo."""
+
+    def refused(self, deposits, error=NotFinalError):
+        g = self.vault.live()["g"]
+        with self.assertRaises(error):
+            self.vault.spend(deposits=deposits)
+        self.assertIsNone(self.vault.journal.record(ACCOUNT, g))  # nothing committed, nothing signed
+
+    def test_deposit_not_yet_final_refused_then_swept(self):
+        d = self.deposit(2, final=False)
+        self.refused([d])
+        self.chain.finalize()
+        self.assertTrue(self.vault.spend(deposits=[d])["node"]["accepted"])
+
+    def test_pruning_point_boundary_is_strict(self):
+        d = self.deposit(2)
+        entry = self.chain.utxos[(d["txid"], d["index"])]
+        entry["block_daa_score"] = self.chain.pruning_daa  # accepted in the pruning point's own DAA score
+        self.refused([d])
+        entry["block_daa_score"] = self.chain.pruning_daa + 1
+        self.refused([d])
+        entry["block_daa_score"] = self.chain.pruning_daa - 1
+        self.assertTrue(self.vault.spend(deposits=[d])["node"]["accepted"])
+
+    def test_sender_double_spend_before_finality(self):
+        d = self.deposit(2, final=False)
+        self.chain.utxos.pop((d["txid"], d["index"]))  # the sender's conflicting spend won
+        self.chain.finalize()
+        self.refused([d])
+
+    def test_reorg_reaccepts_deposit_later_and_the_wait_restarts(self):
+        d = self.deposit(2)
+        self.chain.daa += 10
+        self.chain.utxos[(d["txid"], d["index"])]["block_daa_score"] = self.chain.daa  # re-accepted higher up
+        self.refused([d])
+
+    def test_wrong_value_or_address_refused(self):
+        self.vault.spend()  # live generation 3: generations 2 and 3 are both sweepable
+        d = self.deposit(3)
+        self.refused([dict(d, value=d["value"] + 1)])
+        self.refused([dict(d, g=2)])
+
+    def test_malformed_outpoints_refused_before_any_node_query(self):
+        d = self.deposit(2)
+        self.chain.calls.clear()
+        for bad in (dict(d, txid=d["txid"].upper()), dict(d, txid=d["txid"][:-2]), dict(d, index=True),
+                    dict(d, index=-1), dict(d, index=2 ** 32), dict(d, index="0")):
+            with self.assertRaises(NotFinalError):
+                self.vault.spend(deposits=[bad])
+        self.assertEqual(self.chain.calls, [])
+
+    def test_deposit_claimed_by_another_pending_transaction_refused(self):
+        d = self.deposit(2)
+        other = {"inputs": [{"prev_txid": d["txid"], "prev_index": d["index"]}]}
+        self.vault.journal.authorize(ACCOUNT, self.vault.live()["g"] + 7, b"\x05" * 32, other)
+        self.refused([d])
+
+    def test_unusable_node_refuses(self):
+        d = self.deposit(2)
+        for answer in ({"down": True}, {"is_synced": False}, {"has_utxo_index": False},
+                       {"network_id": "mainnet"}, {"pruning_point_daa_score": None}, {"utxos": None}):
+            self.chain.answer = answer
+            self.refused([d])
+            self.assertFalse(self.vault.settle())
+        self.chain.answer = {}
+        self.assertTrue(self.vault.spend(deposits=[d])["node"]["accepted"])
+
+    def test_deposit_seen_by_one_node_only(self):
+        witness = self.chain.witness()
+        d = self.deposit(2)  # the witness never saw it
+        witness.pruning_daa = self.chain.pruning_daa
+        self.vault.witnesses = (witness,)
+        self.refused([d])
+
+    def test_nodes_disagree_on_acceptance(self):
+        d = self.deposit(2)
+        witness = self.chain.witness()
+        witness.utxos[(d["txid"], d["index"])]["block_daa_score"] -= 1
+        self.vault.witnesses = (witness,)
+        self.refused([d])
+
+    def test_lagging_witness_is_only_more_conservative(self):
+        d = self.deposit(2)
+        witness = self.chain.witness()
+        self.chain.finalize()  # the chain's own pruning point moves further ahead
+        self.vault.witnesses = (witness,)
+        witness.pruning_daa = self.chain.utxos[(d["txid"], d["index"])]["block_daa_score"]  # not past it yet
+        self.refused([d])
+        witness.pruning_daa += 1  # lags the chain's pruning point but is past the deposit
+        self.assertLess(witness.pruning_daa, self.chain.pruning_daa)
+        self.assertTrue(self.vault.spend(deposits=[d])["node"]["accepted"])
+
+    def test_witness_unavailable_refuses(self):
+        d = self.deposit(2)
+        witness = self.chain.witness()
+        witness.answer = {"down": True}
+        self.vault.witnesses = (witness,)
+        self.refused([d])
+
+    def test_batch_is_all_or_nothing(self):
+        final, fresh = self.deposit(2), self.deposit(2, final=False)
+        self.refused([final, fresh])
+        self.assertIn((final["txid"], final["index"]), self.chain.utxos)
+
+    def test_settle_waits_for_the_live_output_on_every_node(self):
+        self.vault.spend()
+        self.assertFalse(self.vault.settle())
+        self.chain.finalize()
+        witness = self.chain.witness()
+        witness.pruning_daa = 0
+        self.vault.witnesses = (witness,)
+        self.assertFalse(self.vault.settle())  # one node cannot show it final yet
+        witness.pruning_daa = self.chain.pruning_daa
+        self.assertTrue(self.vault.settle())
+        self.assertEqual(self.vault.journal.pending, {})
 
 
 class Recovery(Base):

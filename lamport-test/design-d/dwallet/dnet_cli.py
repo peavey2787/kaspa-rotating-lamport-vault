@@ -12,11 +12,13 @@ ARTIFACT = paths.DESIGN_D / "d-lineage-vault.json"
 RETRIES = 5
 
 
-def dnet(*args) -> dict:
-    """Runs dnet; retries connection problems, never a node's verdict."""
+def dnet(*args, rpc_url=None) -> dict:
+    """Runs dnet (against `rpc_url` if given, else a resolver node); retries
+    connection problems, never a node's verdict."""
+    env = dict(os.environ, DNET_RPC_URL=rpc_url) if rpc_url else None
     out = {}
     for attempt in range(RETRIES):
-        done = subprocess.run([str(DNET), *map(str, args)], capture_output=True, text=True)
+        done = subprocess.run([str(DNET), *map(str, args)], capture_output=True, text=True, env=env)
         if not done.stdout.strip():
             raise RuntimeError(f"dnet {args[0]} gave no answer (exit {done.returncode}): {done.stderr.strip()}")
         out = json.loads(done.stdout.strip().splitlines()[-1])

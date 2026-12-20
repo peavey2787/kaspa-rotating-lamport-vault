@@ -7,5 +7,6 @@ pub mod design_d;
 pub mod execution;
 pub mod fixture;
 pub mod mass_report;
+pub mod v5key;
 
 pub type Res<T> = Result<T, Box<dyn std::error::Error>>;

@@ -93,5 +93,5 @@ The node's verdicts are appended verbatim to `results/testnet-log.jsonl`.
 | Compile | official `silverc` v1.0.2 | every variant compiles |
 | Debugger | official `silverscript-cli-debugger` | 383 cases + 512 bit cases (Design D) |
 | Independent engine | `measure` `dvault` (kaspa-txscript 2.2.0) | 135 txs + 256 bit txs; 80/80 rejection attributions |
-| Wallet | `test_lifecycle.py` (v5), `test_tn_wallet.py`, `dwallet/test_dwallet.py` (Design D) | key reuse, journal integrity, determinism, reorganization, recovery, fee and mass caps, disposable-key guard |
+| Wallet | `test_lifecycle.py` (v5), `test_tn_wallet.py`, `dwallet/test_dwallet.py` (Design D) | key reuse, journal integrity, determinism, reorganization, recovery, sweep finality (rule E), fee and mass caps, disposable-key guard |
 | Network | testnet-10, node 2.1.0 | see `TESTNET.md`, `ADVERSARIAL-TESTS.md`, `TIMING.md` |

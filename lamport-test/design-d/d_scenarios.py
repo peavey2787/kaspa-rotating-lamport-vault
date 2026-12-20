@@ -48,6 +48,7 @@ class World:
         self.genesis_out = m.output(20 * KAS - FEE, self.script(1, NONE))
         self.C = m.covenant_id(self.funding[0], 0, [(0, self.genesis_out)])
         self.foreign = m.covenant_id("ee" * 32, 0, [(0, m.output(KAS, ORDINARY_SCRIPT))])
+        self.inbox = m.Inbox()
 
     def root(self, g):
         return self.keys[g].root
@@ -61,6 +62,10 @@ class World:
     def deposit(self, g, n=0, value=DEPOSIT, lineage=None, covenant=None):
         txid = f"{0xd0 + g:02x}{n:02x}" * 16
         return m.d_input((txid, 0), value, self.root(g), self.C if lineage is None else lineage, covenant=covenant)
+
+    def inbox_deposit(self, n=0, value=DEPOSIT, lineage=None):
+        """A deposit at the lineage's reusable inbox address (d-inbox.sil)."""
+        return m.inbox_input(self.inbox, (f"1b{n:02x}" * 16, 0), value, self.C if lineage is None else lineage)
 
     def successor(self, value, g=LIVE + 1, lineage=None, covenant="C"):
         cov = self.C if covenant == "C" else covenant
@@ -448,6 +453,45 @@ def late_deposit_cases(w):
     ]
 
 
+def inbox_cases(w):
+    """The reusable deposit address: the live vault, and only it, sweeps it."""
+    two = w.sweep([w.inbox_deposit(0), w.inbox_deposit(1)])
+    mixed = w.sweep([w.inbox_deposit(0), w.deposit(4)], payment=PAYMENT)
+    funder = m.foreign_input(("f0" * 32, 0), DEPOSIT)
+    no_vault = m.transaction([funder, w.inbox_deposit()], [m.output(2 * DEPOSIT - FEE, ORDINARY_SCRIPT)])
+    zero = m.transaction([copy(funder), w.inbox_deposit(lineage=NONE)], [m.output(2 * DEPOSIT - FEE, ORDINARY_SCRIPT)])
+    attacker_vault = m.d_input(("e2" * 32, 0), KAS, w.attacker.root, w.foreign, "spend", covenant=w.foreign)
+    attacker = m.transaction([attacker_vault, w.inbox_deposit()],
+                             [m.output(KAS + DEPOSIT - FEE, w.t.script_hex(w.root(LIVE + 1), w.foreign), w.foreign, 0)])
+    w.sign(attacker, key=w.attacker)
+    old_key = w.deposit(4)
+    old = m.transaction([old_key, w.inbox_deposit()], [m.output(2 * DEPOSIT - FEE, w.script(LIVE + 1, w.C))])
+    w.sign(old, g=4)
+    at0 = m.transaction([w.inbox_deposit(), w.live()], [w.successor(LIVE_VALUE + DEPOSIT - FEE)])
+    at0["outputs"][0]["authorizing_input"] = 1
+    w.sign(at0, index=1)
+    stale = w.sweep()
+    w.sign(stale)
+    stale["inputs"].append(w.inbox_deposit())
+    stale["outputs"][0]["value"] += DEPOSIT
+    burned = w.sweep([w.inbox_deposit()], fee=DEPOSIT + FEE)
+    return [
+        rec("I1_inbox_deposit_swept_by_live_vault", signed(w, w.sweep([w.inbox_deposit()])), ok(2), group="inbox"),
+        rec("I2_two_deposits_at_one_inbox_address", signed(w, two), ok(3), group="inbox"),
+        rec("I3_inbox_and_old_address_deposits_with_payment", signed(w, mixed), ok(3), group="inbox"),
+        rec("I4_inbox_without_live_vault", no_vault, ["pass", "fail"], rule="inbox: input 0 carries C", group="inbox"),
+        rec("I5_inbox_next_to_foreign_lineage_vault", attacker, ["pass", "fail"],
+            rule="inbox: input 0 carries C", group="inbox"),
+        rec("I6_old_bound_key_at_input_0_claims_inbox", old, ["fail", "fail"],
+            rule="spend: bound lineage needs its covenant; inbox: input 0 carries C", group="inbox"),
+        rec("I7_inbox_at_index_0", at0, ["fail", "fail"], rule="inbox: index != 0; spend: X1", group="inbox"),
+        rec("I8_inbox_added_after_signing", stale, ["fail", "pass"], rule="Lamport", group="inbox"),
+        rec("I9_inbox_value_burned_as_fee", signed(w, burned), ["fail", "pass"], rule="fee cap over all inputs",
+            group="inbox"),
+        rec("I10_inbox_with_zero_lineage", zero, ["pass", "fail"], rule="inbox: lineage id nonzero", group="inbox"),
+    ]
+
+
 # ------------------------------------------- v5 suites re-run against Design D
 
 def base(w):
@@ -624,12 +668,16 @@ def measurement_cases(w, max_deposits=15):
     for n in range(1, max_deposits + 1):
         tx = w.sweep([w.deposit(4, k) for k in range(n)], fee=MAX_FEE)
         cases.append(rec(f"M_sweep_{n:02d}_deposits", signed(w, tx), ok(n + 1), group="measure"))
+    for n in (1, 7, max_deposits):
+        tx = w.sweep([w.inbox_deposit(k) for k in range(n)], fee=MAX_FEE)
+        cases.append(rec(f"M_inbox_sweep_{n:02d}_deposits", signed(w, tx), ok(n + 1), group="measure"))
     return cases
 
 
 def all_cases(w):
     groups = [normal_cases, missing_live_cases, deposit_spend_cases, wrong_successor_cases, continuation_count_cases,
               merge_cases, foreign_covenant_output_cases, post_signing_cases, authorizing_input_cases, replay_cases,
-              fee_cases, unbound_and_index_cases, malformed_cases, bootstrap_cases, late_deposit_cases, witness_cases,
+              fee_cases, unbound_and_index_cases, malformed_cases, bootstrap_cases, late_deposit_cases, inbox_cases,
+              witness_cases,
               binding_cases, successor_cases, measurement_cases]
     return [case for group in groups for case in group(w)]

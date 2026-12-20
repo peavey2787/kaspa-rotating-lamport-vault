@@ -14,6 +14,8 @@ HERE = Path(__file__).resolve().parent
 LAMPORT = HERE.parent
 DVAULT = LAMPORT / "measure" / "target" / "release" / "dvault"
 ARTIFACT = HERE / "d-lineage-vault.json"
+INBOX_SOURCE = HERE / "d-inbox.sil"
+SILVERC = LAMPORT.parent / "silverscript-master" / "target" / "release" / "silverc"
 
 
 def _load(name: str, path: Path):
@@ -74,6 +76,53 @@ class Template:
 
     def script_hex(self, root: bytes, lineage: bytes) -> str:
         return baseline.p2sh_script(self.redeem(root, lineage)).hex()
+
+
+def push(data: bytes) -> bytes:
+    """Canonical data push (OP_DATA_n, OP_PUSHDATA1, OP_PUSHDATA2)."""
+    if len(data) < 0x4c:
+        return bytes([len(data)]) + data
+    if len(data) <= 0xff:
+        return b"\x4c" + bytes([len(data)]) + data
+    return b"\x4d" + len(data).to_bytes(2, "little") + data
+
+
+class Inbox:
+    """The reusable deposit address (d-inbox.sil), compiled by the official
+    silverc for each lineage id it is asked about."""
+
+    def __init__(self):
+        self._compiled = {}
+
+    def compiled(self, lineage: bytes):
+        lineage = as_bytes(lineage)
+        if lineage not in self._compiled:
+            ctor = json.dumps([{"kind": "bytes", "value": list(lineage)}])
+            path = HERE / "results" / "inbox.ctor.json"
+            path.parent.mkdir(exist_ok=True)
+            path.write_text(ctor)
+            done = subprocess.run([str(SILVERC), str(INBOX_SOURCE), "--constructor-args", str(path), "-c"],
+                                  capture_output=True, text=True, check=True)
+            path.unlink()
+            contract = next(iter(json.loads(done.stdout)["contracts"].values()))
+            redeem = bytes(contract["compiled"]["bytecode"])
+            tag = bytes.fromhex(contract["entries"]["sweep"]["dispatch_tag"])
+            self._compiled[lineage] = (redeem, push(tag) + push(redeem))
+        return self._compiled[lineage]
+
+    def redeem(self, lineage) -> bytes:
+        return self.compiled(lineage)[0]
+
+    def script_hex(self, lineage) -> str:
+        return baseline.p2sh_script(self.redeem(lineage)).hex()
+
+
+def inbox_input(inbox: Inbox, outpoint, value, lineage, covenant=None):
+    """A deposit at lineage's inbox address, spent through its sweep entry."""
+    raw = foreign_input(outpoint, value, inbox.script_hex(lineage), covenant)
+    raw["signature_script_hex"] = inbox.compiled(lineage)[1].hex()
+    raw["inbox_lineage"] = hx(lineage)
+    return raw
 
 
 def covenant_id(txid: str, index: int, outputs) -> str:

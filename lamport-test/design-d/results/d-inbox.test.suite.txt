@@ -1,0 +1,98 @@
+  RUN   I1_inbox_deposit_swept_by_live_vault#in1.sweep
+  PASS  I1_inbox_deposit_swept_by_live_vault#in1.sweep
+  RUN   M_inbox_sweep_07_deposits#in3.sweep
+  PASS  M_inbox_sweep_07_deposits#in3.sweep
+  RUN   M_inbox_sweep_15_deposits#in10.sweep
+  PASS  M_inbox_sweep_15_deposits#in10.sweep
+
+3 tests: 3 passed, 0 failed
+  RUN   I2_two_deposits_at_one_inbox_address#in1.sweep
+  PASS  I2_two_deposits_at_one_inbox_address#in1.sweep
+  RUN   M_inbox_sweep_07_deposits#in4.sweep
+  PASS  M_inbox_sweep_07_deposits#in4.sweep
+  RUN   M_inbox_sweep_15_deposits#in11.sweep
+  PASS  M_inbox_sweep_15_deposits#in11.sweep
+
+3 tests: 3 passed, 0 failed
+  RUN   I2_two_deposits_at_one_inbox_address#in2.sweep
+  PASS  I2_two_deposits_at_one_inbox_address#in2.sweep
+  RUN   M_inbox_sweep_07_deposits#in5.sweep
+  PASS  M_inbox_sweep_07_deposits#in5.sweep
+  RUN   M_inbox_sweep_15_deposits#in12.sweep
+  PASS  M_inbox_sweep_15_deposits#in12.sweep
+
+3 tests: 3 passed, 0 failed
+  RUN   I3_inbox_and_old_address_deposits_with_payment#in1.sweep
+  PASS  I3_inbox_and_old_address_deposits_with_payment#in1.sweep
+  RUN   M_inbox_sweep_07_deposits#in6.sweep
+  PASS  M_inbox_sweep_07_deposits#in6.sweep
+  RUN   M_inbox_sweep_15_deposits#in13.sweep
+  PASS  M_inbox_sweep_15_deposits#in13.sweep
+
+3 tests: 3 passed, 0 failed
+  RUN   I4_inbox_without_live_vault#in1.sweep
+  PASS  I4_inbox_without_live_vault#in1.sweep
+  RUN   M_inbox_sweep_07_deposits#in7.sweep
+  PASS  M_inbox_sweep_07_deposits#in7.sweep
+  RUN   M_inbox_sweep_15_deposits#in14.sweep
+  PASS  M_inbox_sweep_15_deposits#in14.sweep
+
+3 tests: 3 passed, 0 failed
+  RUN   I5_inbox_next_to_foreign_lineage_vault#in1.sweep
+  PASS  I5_inbox_next_to_foreign_lineage_vault#in1.sweep
+  RUN   M_inbox_sweep_15_deposits#in1.sweep
+  PASS  M_inbox_sweep_15_deposits#in1.sweep
+  RUN   M_inbox_sweep_15_deposits#in15.sweep
+  PASS  M_inbox_sweep_15_deposits#in15.sweep
+
+3 tests: 3 passed, 0 failed
+  RUN   I6_old_bound_key_at_input_0_claims_inbox#in1.sweep
+  PASS  I6_old_bound_key_at_input_0_claims_inbox#in1.sweep
+  RUN   M_inbox_sweep_15_deposits#in2.sweep
+  PASS  M_inbox_sweep_15_deposits#in2.sweep
+
+2 tests: 2 passed, 0 failed
+  RUN   I7_inbox_at_index_0#in0.sweep
+  PASS  I7_inbox_at_index_0#in0.sweep
+  RUN   M_inbox_sweep_15_deposits#in3.sweep
+  PASS  M_inbox_sweep_15_deposits#in3.sweep
+
+2 tests: 2 passed, 0 failed
+  RUN   I8_inbox_added_after_signing#in1.sweep
+  PASS  I8_inbox_added_after_signing#in1.sweep
+  RUN   M_inbox_sweep_15_deposits#in4.sweep
+  PASS  M_inbox_sweep_15_deposits#in4.sweep
+
+2 tests: 2 passed, 0 failed
+  RUN   I9_inbox_value_burned_as_fee#in1.sweep
+  PASS  I9_inbox_value_burned_as_fee#in1.sweep
+  RUN   M_inbox_sweep_15_deposits#in5.sweep
+  PASS  M_inbox_sweep_15_deposits#in5.sweep
+
+2 tests: 2 passed, 0 failed
+  RUN   I10_inbox_with_zero_lineage#in1.sweep
+  PASS  I10_inbox_with_zero_lineage#in1.sweep
+  RUN   M_inbox_sweep_15_deposits#in6.sweep
+  PASS  M_inbox_sweep_15_deposits#in6.sweep
+
+2 tests: 2 passed, 0 failed
+  RUN   M_inbox_sweep_01_deposits#in1.sweep
+  PASS  M_inbox_sweep_01_deposits#in1.sweep
+  RUN   M_inbox_sweep_15_deposits#in7.sweep
+  PASS  M_inbox_sweep_15_deposits#in7.sweep
+
+2 tests: 2 passed, 0 failed
+  RUN   M_inbox_sweep_07_deposits#in1.sweep
+  PASS  M_inbox_sweep_07_deposits#in1.sweep
+  RUN   M_inbox_sweep_15_deposits#in8.sweep
+  PASS  M_inbox_sweep_15_deposits#in8.sweep
+
+2 tests: 2 passed, 0 failed
+  RUN   M_inbox_sweep_07_deposits#in2.sweep
+  PASS  M_inbox_sweep_07_deposits#in2.sweep
+  RUN   M_inbox_sweep_15_deposits#in9.sweep
+  PASS  M_inbox_sweep_15_deposits#in9.sweep
+
+2 tests: 2 passed, 0 failed
+
+34 tests: 34 passed, 0 failed

@@ -11,10 +11,11 @@ id C, which is public. There's no log to keep forever.
 |---|---|
 | `vault.py` | `DesignDVault`: `bootstrap`, `spend` (rotate, pay, sweep), `rebroadcast`, `settle`, `recover`, `release` |
 | `journal.py` | Rolling pending journal: the key-reuse guard |
+| `finality.py` | Rule E: when an output is final enough for a key to depend on it (R7) |
 | `builder.py` | Deterministic transactions and the fee decided before signing |
 | `keys.py` | Lamport keys and scripts from the seed (v5 derivation) |
-| `chain.py`, `dnet_cli.py` | Node access via `net/dnet`; the dry run is offline |
-| `test_dwallet.py` | Regression tests (25), run by `run-all` |
+| `chain.py`, `dnet_cli.py` | Node access via `net/dnet` (`DnetChain(rpc_url)` for a specific node); the dry run is offline |
+| `test_dwallet.py` | Regression tests (39), run by `run-all` |
 
 ## Rules
 
@@ -31,10 +32,22 @@ id C, which is public. There's no log to keep forever.
    (deposits, payment) give the same digest, in any process and in any
    deposit order. A crash between commit and broadcast therefore rebuilds
    the identical transaction.
-4. **Entries roll off at finality.** `settle()` drops every generation below
-   the live one once the live output is ≥ 432,000 DAA deep. That's 12 h of
-   finality at 10 BPS, after which no reorganization can undo it. A settled
-   generation never signs again, whatever the digest.
+4. **No key depends on an output that can still be undone (rule E,
+   `finality.py`).**
+   - **Sweeps:** `spend()` sweeps a deposit only if, on the chain node and on
+     every witness (`DesignDVault(..., witnesses=[DnetChain(url), ...])`), it
+     is unspent with the expected script and value, and its `blockDaaScore`
+     is below the DAA score of the node's pruning point. The pruning point is
+     read first, and every node must return an identical entry.
+   - **Malformed or duplicate outpoints**, and outpoints already spent by
+     another pending transaction, are refused before any node is asked.
+   - **Settling:** `settle()` drops every generation below the live one only
+     once the live output passes the same rule. A settled generation never
+     signs again, whatever the digest.
+   - **The wait:** about 30–42 h after acceptance, because the pruning point
+     trails the 12 h finality window.
+   - **Why it holds:** see the module docstring, which gives the
+     kaspa-consensus 2.1.0 source lines.
 5. **No silent loss.** A missing journal, a bad checksum, a torn line or a
    bad header all raise an error. `recover()` then:
    - rebuilds from the UTXO set;
@@ -75,4 +88,8 @@ and the debugger, show:
 - The earlier testnet runs (`../testnet/TESTNET.md`,
   `ADVERSARIAL-TESTS.md`, `TIMING.md`) used the previous permanent signing
   log. This wallet hasn't been run on testnet yet. Its node queries
-  (`utxos`, `spenders`) were checked against testnet-10, read-only.
+  (`utxos`, `spenders`, `evidence`) were checked against testnet-10,
+  read-only.
+- **Rule E's assumptions:** the network's finality rule holds, and at least
+  one configured node is honest. With no witnesses configured, one node's
+  word decides.

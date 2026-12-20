@@ -32,13 +32,15 @@ pub struct Node {
 }
 
 impl Node {
-    /// Connects through the resolver and refuses any node that is not a
+    /// Connects to the wRPC (Borsh) node named by `DNET_RPC_URL`, or else
+    /// through the official resolver, and refuses any node that is not a
     /// synced testnet-10 node with a UTXO index.
     pub async fn connect() -> Res<Self> {
+        let direct = std::env::var("DNET_RPC_URL").ok();
         let client = KaspaRpcClient::new(
             WrpcEncoding::Borsh,
-            None,
-            Some(Resolver::default()),
+            direct.as_deref(),
+            direct.is_none().then(Resolver::default),
             Some(network()),
             None,
         )?;
@@ -90,6 +92,24 @@ impl Node {
                 "normal": f.normal_buckets.first().map(|b| b.feerate),
                 "low": f.low_buckets.first().map(|b| b.feerate),
             },
+        }))
+    }
+
+    /// Sweep-eligibility evidence (rule E, dwallet/finality.py), read in the
+    /// order the rule needs: server identity, then the pruning point and its
+    /// header DAA score, and only then the UTXO-index entries.
+    pub async fn evidence(&self, scripts: &[Vec<u8>]) -> Res<Value> {
+        let s = self.client.get_server_info().await?;
+        let pruning_point = self.client.get_block_dag_info().await?.pruning_point_hash;
+        let header = self.client.get_block(pruning_point, false).await?.header;
+        Ok(json!({
+            "node_url": self.url(),
+            "network_id": s.network_id.to_string(),
+            "is_synced": s.is_synced,
+            "has_utxo_index": s.has_utxo_index,
+            "pruning_point_hash": pruning_point.to_string(),
+            "pruning_point_daa_score": header.daa_score,
+            "utxos": self.utxos(scripts).await?,
         }))
     }
 

@@ -25,7 +25,6 @@ import os
 from pathlib import Path
 
 FORMAT = "design-d-pending-journal/v1"
-FINALITY_DEPTH = 432_000  # DAA: 12 h finality x 10 BPS (kaspa-consensus-core 2.1.0 config/constants.rs, bps.rs)
 
 
 class JournalError(Exception):

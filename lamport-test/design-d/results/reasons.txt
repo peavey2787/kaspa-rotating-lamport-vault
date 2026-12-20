@@ -45,6 +45,10 @@ A8_live_vault_at_index_1#in0.sweep: require(this.activeInputIndex != 0);
 A8_live_vault_at_index_1#in1.spend: require(this.activeInputIndex == 0);
 A9_deposit_spent_with_its_old_key#in0.spend: require(lineage == none);
 A9b_deposit_spent_with_garbage_witness#in0.spend: require(lineage == none);
+I6_old_bound_key_at_input_0_claims_inbox#in0.spend: require(lineage == none);
+I7_inbox_at_index_0#in1.spend: require(this.activeInputIndex == 0);
+I8_inbox_added_after_signing#in0.spend: require(reconstructedRoot == root);
+I9_inbox_value_burned_as_fee#in0.spend: require(released + MAX_FEE >= total);
 L1_old_key_spends_foreign_covenant_deposit_at_bound_address#in0.spend: require(cov == lineage);
 L2_old_key_restarts_genesis_from_bound_address#in0.spend: require(lineage == none);
 L6_A0_late_deposit_without_key_0#in0.spend: require(reconstructedRoot == root);
@@ -78,4 +82,4 @@ reject_successor_root_differs_from_argument#in0.spend: validateOutputState(0, St
 reject_successor_with_other_root#in0.spend: validateOutputState(0, State { root: nextRoot, lineage: nextLineage });
 reject_successor_without_covenant#in0.spend: require(OpCovOutputCount(cov) == 1);
 reject_successor_wrong_locking_script#in0.spend: validateOutputState(0, State { root: nextRoot, lineage: nextLineage });
-80 of 80 negative cases attributed
+84 of 84 negative cases attributed

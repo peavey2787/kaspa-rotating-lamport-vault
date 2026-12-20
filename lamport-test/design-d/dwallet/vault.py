@@ -10,8 +10,11 @@ Key-use safety: the rolling pending journal (journal.py).
     cannot steer a key into a second signature.
   * Transactions are deterministic (builder.py); a pending generation can
     only re-sign the identical digest, and a signed one is only rebroadcast.
-  * Entries settle (roll off) once the live output is FINALITY_DEPTH deep:
-    no reorganization can undo them.
+  * No key signs over an output a node could still undo (R7, finality.py
+    rule E): every swept deposit must be below the pruning point on every
+    configured node, and entries settle (roll off) only once the live output
+    is, too. A deposit reorganized out after its sweep was signed would
+    otherwise leave the live key unable to sign anything else.
   * A spent bound key (generation >= 2) has no remaining spending power
     (d_scenarios L1/L2); keys 0 and 1 do (L3-L5), and stay refused by the
     journal's settled mark.
@@ -22,7 +25,8 @@ import time
 from pathlib import Path
 
 from . import builder
-from .journal import FINALITY_DEPTH, JournalCorruptError, KeyReuseError, PendingJournal
+from .finality import NotFinalError, require_final, unique_points
+from .journal import JournalCorruptError, KeyReuseError, PendingJournal
 
 NONE = builder.NONE
 SCAN_BATCH = 32
@@ -35,15 +39,17 @@ class VaultError(Exception):
 
 
 class DesignDVault:
-    def __init__(self, keys, account: int, lineage: str, journal, chain):
+    def __init__(self, keys, account: int, lineage: str, journal, chain, witnesses=()):
+        """`witnesses`: further independent nodes (DnetChain(rpc_url)) that must
+        agree before an output counts as final."""
         self.keys, self.account, self.C = keys, account, lineage
-        self.journal, self.chain = journal, chain
+        self.journal, self.chain, self.witnesses = journal, chain, tuple(witnesses)
 
     # ------------------------------------------------------------ creation
     @classmethod
-    def open(cls, keys, account, lineage, journal_path, chain):
+    def open(cls, keys, account, lineage, journal_path, chain, witnesses=()):
         """Raises JournalMissingError / JournalCorruptError: use recover()."""
-        return cls(keys, account, lineage, PendingJournal.open(journal_path), chain)
+        return cls(keys, account, lineage, PendingJournal.open(journal_path), chain, witnesses)
 
     @classmethod
     def bootstrap(cls, keys, account, a0, journal_path, chain):
@@ -85,20 +91,18 @@ class DesignDVault:
         first = self.journal.high_water(self.account) + 1 if start is None else start
         for low in range(max(first, 1), SCAN_LIMIT, SCAN_BATCH):
             scripts = {self.script(g): g for g in range(low, low + SCAN_BATCH)}
-            daa, utxos = self.chain.unspent(list(scripts))
-            hits = [u for u in utxos if u.get("covenant_id") == self.C]
+            hits = [u for u in self.chain.unspent(list(scripts)) if u.get("covenant_id") == self.C]
             if hits:
-                return self._single(hits, scripts, daa)
+                return self._single(hits, scripts)
         raise VaultError(f"no UTXO carrying lineage {self.C} from generation {first} on")
 
-    def _single(self, hits, scripts, daa):
+    def _single(self, hits, scripts):
         if len(hits) != 1:
             raise VaultError(f"{len(hits)} UTXOs carry the lineage: the one-continuation invariant is broken")
         u = hits[0]
         g = scripts[u["script_hex"]]
         return {"g": g, "txid": u["txid"], "index": u["index"], "value": u["value"],
-                "lineage": NONE if g == 1 else bytes.fromhex(self.C), "C": self.C,
-                "depth": daa - u["block_daa_score"]}
+                "lineage": NONE if g == 1 else bytes.fromhex(self.C), "C": self.C}
 
     def live(self):
         """locate(), refused unless it continues what the journal knows."""
@@ -117,6 +121,15 @@ class DesignDVault:
             expected.add(settled["txid"])
         return expected - {None}
 
+    def nodes(self):
+        return (self.chain, *self.witnesses)
+
+    def _pending_inputs(self, live_g: int):
+        """Outpoints spent by this account's pending transactions of other
+        generations (the live one's own entry is held to one digest by the journal)."""
+        return {(i["prev_txid"], i["prev_index"]) for (a, g), e in self.journal.pending.items()
+                if a == self.account and g != live_g for i in (e["signed"] or e["tx"])["inputs"]}
+
     def _spenders(self, live):
         point = f"{live['txid']}:{live['index']}"
         return [s["txid"] for s in self.chain.spenders(self.script(live["g"])) if point in s["spends"]]
@@ -124,13 +137,20 @@ class DesignDVault:
     # ------------------------------------------------------------ operations
     def spend(self, deposits=(), payment=None):
         """Rotate (no payment) or pay (script_hex, value); sweeps `deposits`
-        [{txid, index, g, value}] sent to earlier bound addresses."""
+        [{txid, index, g, value}] sent to earlier bound addresses, each final
+        by rule E (finality.py) on every configured node."""
+        points = unique_points(deposits)  # E5, before any node is asked
         live = self.live()
         entry = self.journal.record(self.account, live["g"])
         if entry and entry["signed"] is not None:
             raise KeyReuseError(f"generation {live['g']} already signed {entry['txid']}: use rebroadcast()")
-        deposits = [dict(d, lineage=bytes.fromhex(self.C)) for d in deposits]
         _check_deposits(deposits, live["g"])
+        claimed = points & self._pending_inputs(live["g"])
+        if claimed:
+            raise NotFinalError(f"E5: {sorted(claimed)} are inputs of another pending transaction")
+        require_final(self.nodes(), [{"txid": d["txid"], "index": d["index"], "value": d["value"],
+                                      "script_hex": self.script(d["g"])} for d in deposits])
+        deposits = [dict(d, lineage=bytes.fromhex(self.C)) for d in deposits]
         tx = builder.priced(lambda fee: builder.spend_tx(self.keys, self.account, live, deposits, fee, payment),
                             self.chain.preflight)
         return self._sign_and_submit(live["g"], tx)
@@ -143,12 +163,16 @@ class DesignDVault:
 
     def settle(self) -> bool:
         """Rolls off every generation before the live one once the live
-        output is final (FINALITY_DEPTH deep)."""
+        output is final by rule E on every configured node; False (nothing
+        changes) while it is not, or while any node cannot show it."""
         live = self.live()
-        if live["depth"] < FINALITY_DEPTH:
+        try:
+            require_final(self.nodes(), [{"txid": live["txid"], "index": live["index"], "value": live["value"],
+                                          "script_hex": self.script(live["g"]), "covenant_id": self.C}])
+        except NotFinalError:
             return False
         self.journal.settle_through(self.account, live["g"] - 1, live["txid"],
-                                    f"final: successor {live['depth']} DAA deep")
+                                    "final: successor below the pruning point on every node")
         return True
 
     def release(self, statement: str):

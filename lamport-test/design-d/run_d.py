@@ -25,6 +25,8 @@ SOURCE = "d-lineage-vault.sil"
 FILES = {"matrix": ("d-transactions.json", "d-lineage-vault.test.json"),
          "bits": ("d-bits.transactions.json", "d-lineage-vault.bits.test.json")}
 REASONS = "d-lineage-vault.reasons.test.json"
+INBOX_SOURCE = "d-inbox.sil"
+INBOX_TESTS = "d-inbox.test.json"
 SHARDS = 14  # concurrent debugger processes (each case recompiles per D input)
 
 
@@ -57,6 +59,29 @@ def debugger_cases(records):
     return cases
 
 
+def inbox_debugger_cases(records):
+    """One debugger case per inbox input (d-inbox.sil) of every transaction
+    whose covenant rules pass. Vault inputs there carry their P2SH script."""
+    template = m.Template()
+    cases = []
+    for r in records:
+        if r["expect"]["covenant_rules"] != "ok":
+            continue
+        for i, raw in enumerate(r["tx"]["inputs"]):
+            if "inbox_lineage" not in raw:
+                continue
+            tx = json.loads(json.dumps(r["tx"]))
+            tx["active_input_index"] = i
+            for vault in tx["inputs"]:  # the debugger compiles constructor args with the inbox source
+                if "constructor_args" in vault:
+                    root, lineage = (bytes.fromhex(a[2:]) for a in vault.pop("constructor_args"))
+                    vault["utxo_script_hex"] = template.script_hex(root, lineage)
+            cases.append({"name": f"{r['name']}#in{i}.sweep", "function": "sweep",
+                          "constructor_args": [raw["inbox_lineage"]], "args": [], "tx": tx,
+                          "expect": r["expect"]["inputs"][i]})
+    return cases
+
+
 def build():
     compose.compose()
     write_json("d-lineage-vault.ctor.json", [{"kind": "bytes", "value": list(m.Key("generation/0").root)},
@@ -70,13 +95,15 @@ def build():
         tx_file, test_file = FILES[name]
         write_json(tx_file, {"transactions": records})
         write_json(test_file, {"tests": debugger_cases(records)})
+    write_json(INBOX_TESTS, {"tests": inbox_debugger_cases(matrix)})
     negatives = [dict(c, expect="pass") for c in debugger_cases(matrix) if c["expect"] == "fail"]
     write_json(REASONS, {"tests": negatives})
-    print(f"{len(matrix)} transactions ({len(debugger_cases(matrix))} debugger cases), {len(bits)} bit transactions; "
+    print(f"{len(matrix)} transactions ({len(debugger_cases(matrix))} vault and {len(inbox_debugger_cases(matrix))} "
+          f"inbox debugger cases), {len(bits)} bit transactions; "
           f"lineage C = {world.C}")
 
 
-def run_all_sharded(test_file: str) -> str:
+def run_all_sharded(test_file: str, source: str = SOURCE) -> str:
     """The debugger's --run-all over SHARDS slices of `test_file`, run
     concurrently; returns the concatenated output and a combined summary."""
     tests = json.loads((HERE / test_file).read_text())["tests"]
@@ -89,7 +116,7 @@ def run_all_sharded(test_file: str) -> str:
         paths.append(path)
     cli = TOOLS / "silverscript-cli-debugger"
     with ThreadPoolExecutor(SHARDS) as pool:
-        outs = list(pool.map(lambda p: run(cli, SOURCE, "--test-file", p, "--run-all", check=False), paths))
+        outs = list(pool.map(lambda p: run(cli, source, "--test-file", p, "--run-all", check=False), paths))
     for path in paths:
         path.unlink()
     body = "".join(outs)
@@ -99,8 +126,9 @@ def run_all_sharded(test_file: str) -> str:
 
 
 def suite():
-    for _, test_file in FILES.values():
-        out = run_all_sharded(test_file)
+    jobs = [(test_file, SOURCE) for _, test_file in FILES.values()] + [(INBOX_TESTS, INBOX_SOURCE)]
+    for test_file, source in jobs:
+        out = run_all_sharded(test_file, source)
         (RESULTS / test_file.replace(".json", ".suite.txt")).write_text(out)
         summary = out.strip().splitlines()[-1]
         print(f"{test_file}: {summary}")

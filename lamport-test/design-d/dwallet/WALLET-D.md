@@ -87,9 +87,10 @@ and the debugger, show:
   down. Without it, an indexer can find it from A0's history.
 - The earlier testnet runs (`../testnet/TESTNET.md`,
   `ADVERSARIAL-TESTS.md`, `TIMING.md`) used the previous permanent signing
-  log. This wallet hasn't been run on testnet yet. Its node queries
-  (`utxos`, `spenders`, `evidence`) were checked against testnet-10,
-  read-only.
+  log. This wallet ran one full cycle on testnet-10
+  (`../testnet/live_cycle.py`, log in `../testnet/results/testnet-log.jsonl`):
+  the early sweep was refused by rule E, then settle and the sweep of a
+  generation-2 deposit were accepted by the node.
 - **Rule E's assumptions:** the network's finality rule holds, and at least
   one configured node is honest. With no witnesses configured, one node's
   word decides.

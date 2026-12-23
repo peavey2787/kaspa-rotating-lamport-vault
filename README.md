@@ -12,7 +12,9 @@ the live vault, and only by it.
 
 The contract and the test harness were run against real Kaspa consensus on
 **testnet-10** (rusty-kaspa 2.1.0). The Design D wallet (`dwallet/`) is
-tested offline against the official engine; it has not yet run on testnet.
+tested offline against the official engine and ran one full live cycle on
+testnet-10 (`design-d/testnet/live_cycle.py`): bootstrap, rotate, a deposit to
+an old address refused before finality, then settled and swept by the live vault.
 
 ## Approaches in this repository
 
@@ -205,11 +207,10 @@ excludes it.
 - **Limits of the network tests:**
   - both race transactions reached a single node, so a race between nodes
     was not observed;
-  - confirmations are shallow, and no deposit crossing the finality
-    boundary was swept on-chain. Rule E is tested offline (39 wallet tests).
-    Its node fields were read live, read-only, through `dnet evidence` on
-    testnet-10. Pointing `DNET_RPC_URL` at a specific witness node has not
-    been tried against a live node;
+  - confirmations are shallow. One deposit crossed the finality boundary
+    and was swept on-chain (txid `9561038b…55f1`), with `DNET_RPC_URL` at
+    the user's own kaspad and the public resolver as witness. That is a
+    single run, not a stress test;
   - time-to-block figures are upper bounds with about 1 s resolution.
 - **Funding A0** uses an ordinary Schnorr (P2PK) wallet, which is not
   post-quantum. After that the vault pays its own fees; no Schnorr key is

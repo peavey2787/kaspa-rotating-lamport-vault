@@ -60,6 +60,24 @@ def wait_live(vault: DesignDVault, g: int, timeout=600) -> dict:
     raise TimeoutError(f"generation {g} not live within {timeout}s")
 
 
+def poll_until(attempt):
+    """Retry while rule E says not final, or while the node is briefly out of sync."""
+    while True:
+        try:
+            result = attempt()
+            if result is not None:
+                return result
+            reason = "live output not final yet"
+        except NotFinalError as wait:
+            reason = f"not final yet: {str(wait)[:160]}"
+        except ChainError as error:
+            if "synced false" not in str(error):
+                raise
+            reason = "node not synced, retrying"
+        print(f"[{time.strftime('%H:%M:%S')}] {reason}", flush=True)
+        time.sleep(POLL)
+
+
 class LiveCycle:
     def __init__(self):
         self.w = Wallet("live-")
@@ -107,19 +125,12 @@ class LiveCycle:
 
     def sweep_when_final(self):
         started = time.time()
-        while True:
-            try:
-                answer = self.vault().spend(deposits=[self.w.step("deposit")])
-                return {"txid": accepted(answer), "waited_hours": round((time.time() - started) / 3600, 2)}
-            except NotFinalError as wait:
-                print(f"[{time.strftime('%H:%M:%S')}] not final yet: {str(wait)[:160]}", flush=True)
-                time.sleep(POLL)
+        answer = poll_until(lambda: self.vault().spend(deposits=[self.w.step("deposit")]))
+        return {"txid": accepted(answer), "waited_hours": round((time.time() - started) / 3600, 2)}
 
     def settle_when_final(self):
         started, vault = time.time(), self.vault()
-        while not vault.settle():
-            print(f"[{time.strftime('%H:%M:%S')}] live output not final yet", flush=True)
-            time.sleep(POLL)
+        poll_until(lambda: vault.settle() or None)
         return {"settled_through_generation": 2, "waited_hours": round((time.time() - started) / 3600, 2)}
 
     def run(self):
